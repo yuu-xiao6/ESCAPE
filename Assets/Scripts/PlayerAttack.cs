@@ -24,6 +24,15 @@ public class PlayerAttack : MonoBehaviour
     private float nextAttackTime;
     private float facingDirection = 1f;
 
+    private PlayerWeapon weapon;
+
+    void Start()
+    {
+        var prefab = Resources.Load<PlayerWeapon>("EscapeWeapons/Sidearm");
+        if (prefab) weapon = Instantiate(prefab, transform);
+        else Debug.LogError("[Weapon] Sidearm prefab missing.");
+    }
+
     void Update()
     {
         if (attackPoint == null)
@@ -39,7 +48,9 @@ public class PlayerAttack : MonoBehaviour
                 new Vector3(facingDirection, 0, 0);
         }
 
-        if (Input.GetMouseButtonDown(0)
+        bool armed = weapon && weapon.Equipped;
+        if (weapon) weapon.ReadInput(facingDirection);
+        if (Input.GetMouseButtonDown(armed ? 1 : 0)
             && Time.time >= nextAttackTime)
         {
             Attack();

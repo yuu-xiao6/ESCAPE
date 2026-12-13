@@ -15,6 +15,14 @@ public class EnemyBullet : MonoBehaviour
     private Rigidbody2D rb;
     private Transform owner;
     private bool hasHit;
+    private bool playerShot;
+
+    public void InitializePlayer(Vector2 direction, Transform shooter, int power)
+    {
+        playerShot = true;
+        damage = power;
+        Initialize(direction, shooter);
+    }
 
     void Awake()
     {
@@ -56,6 +64,21 @@ public class EnemyBullet : MonoBehaviour
             return;
 
         // 忽略其他敌人和触发器
+        if (playerShot)
+        {
+            var target = other.GetComponentInParent<EnemyHealth>();
+            var box = other.GetComponentInParent<WoodCrate>();
+            if (other.isTrigger && !target && !box) return;
+            hasHit = true;
+            bool blocked = DamageRules.IsIndestructible(other);
+            if (!blocked && target) target.TakeDamage(damage);
+            else if (!blocked && box) DamageRules.TryDamageCrate(other, damage);
+            Debug.Log("[Weapon] Hit " + other.name + " damage=" +
+                (!blocked && (target || box) ? damage : 0));
+            Destroy(gameObject);
+            return;
+        }
+
         if (other.GetComponentInParent<EnemyHealth>() != null)
             return;
 

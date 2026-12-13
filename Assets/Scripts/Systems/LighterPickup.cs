@@ -5,149 +5,94 @@ using UnityEngine;
 /// is required. The prompt and visual are optional child objects.
 /// </summary>
 [DisallowMultipleComponent]
-public class LighterPickup : MonoBehaviour
+public class LighterPickup : MonoBehaviour, IInteractable
 {
     public float pickupRadius = 1.5f;
     public GameObject prompt;
     public GameObject visual;
 
-    private const float SearchInterval = 1f;
-    private const float GasSearchInterval = 0.5f;
-
-    private Lighter playerLighter;
-    private GasCanister[] gasCanisters;
-    private float nextPlayerSearchTime;
-    private float nextGasSearchTime;
-    private bool wasInRange;
     private bool acquired;
     private bool promptVisible;
 
     private void Awake()
     {
-        playerLighter = FindObjectOfType<Lighter>();
-
         if (prompt != null && prompt != gameObject)
             prompt.SetActive(false);
     }
 
+    private void OnEnable()
+    {
+        ShowPrompt(false);
+        InteractionManager.Register(this);
+    }
+
     private void OnDisable()
     {
+        InteractionManager.Unregister(this);
         ShowPrompt(false);
     }
 
-    private void Update()
+    public string InteractionName
     {
-        if (acquired)
-            return;
+        get { return "\u6253\u706B\u673A"; }
+    }
+
+    public string InteractionAction
+    {
+        get { return "\u62FE\u53D6"; }
+    }
+
+    public Vector2 InteractionPosition
+    {
+        get { return transform.position; }
+    }
+
+    public float InteractionRange
+    {
+        get { return Mathf.Max(0.01f, pickupRadius); }
+    }
+
+    public bool IsInteractionEligible
+    {
+        get
+        {
+            if (acquired || !isActiveAndEnabled)
+                return false;
+
+            Lighter lighter = GetPlayerLighter();
+
+            return lighter != null && lighter.CanAcquire();
+        }
+    }
+
+    public bool TryInteract()
+    {
+        if (acquired || !isActiveAndEnabled)
+            return false;
 
         Lighter lighter = GetPlayerLighter();
 
-        if (lighter == null)
-        {
-            ShowPrompt(false);
-            return;
-        }
-
-        float radius = Mathf.Max(0.01f, pickupRadius);
-        float distance = Vector2.Distance(
-            transform.position,
-            lighter.transform.position
-        );
-
-        if (distance > radius)
-        {
-            wasInRange = false;
-            ShowPrompt(false);
-            return;
-        }
-
-        if (!wasInRange)
-        {
-            wasInRange = true;
-            RefreshGasCanisters();
-        }
-
-        bool eligible = lighter.CanAcquire() &&
-                        !HasGasCompetition(lighter);
-
-        ShowPrompt(eligible);
-
-        if (!eligible || !Input.GetKeyDown(KeyCode.E))
-            return;
-
-        // Gas has priority for the same E press.
-        if (HasGasCompetition(lighter, true))
-        {
-            ShowPrompt(false);
-            return;
-        }
+        if (lighter == null || !lighter.CanAcquire())
+            return false;
 
         if (!lighter.TryAcquire())
-        {
-            ShowPrompt(false);
-            return;
-        }
+            return false;
 
         acquired = true;
+        Debug.Log("[Interaction] Lighter picked up");
         ShowPrompt(false);
 
         if (visual != null && visual != gameObject)
             visual.SetActive(false);
 
         gameObject.SetActive(false);
+        return true;
     }
 
     private Lighter GetPlayerLighter()
     {
-        if (playerLighter != null)
-            return playerLighter;
-
-        if (Time.unscaledTime < nextPlayerSearchTime)
-            return null;
-
-        playerLighter = FindObjectOfType<Lighter>();
-        nextPlayerSearchTime = Time.unscaledTime + SearchInterval;
-
-        return playerLighter;
-    }
-
-    private bool HasGasCompetition(Lighter lighter, bool forceRefresh = false)
-    {
-        if (forceRefresh ||
-            gasCanisters == null ||
-            Time.unscaledTime >= nextGasSearchTime)
-        {
-            RefreshGasCanisters();
-        }
-
-        Transform player = lighter.transform;
-
-        for (int i = 0; i < gasCanisters.Length; i++)
-        {
-            GasCanister canister = gasCanisters[i];
-
-            if (canister == null ||
-                !canister.isActiveAndEnabled ||
-                canister.player != player ||
-                canister.gasRoom == null)
-                continue;
-
-            float distance = Vector2.Distance(
-                player.position,
-                canister.transform.position
-            );
-
-            if (distance <= canister.interactRange)
-                return true;
-        }
-
-        return false;
-    }
-
-    private void RefreshGasCanisters()
-    {
-        gasCanisters = FindObjectsOfType<GasCanister>(true);
-        nextGasSearchTime = Time.unscaledTime + GasSearchInterval;
+        InteractionManager manager = InteractionManager.Instance;
+        return manager != null ? manager.PlayerLighter : null;
     }
 
     private void ShowPrompt(bool show)

@@ -1,5 +1,6 @@
 
 using UnityEngine;
+using System.Collections.Generic;
 
 public class EnemyDetection : MonoBehaviour
 {
@@ -48,6 +49,13 @@ public class EnemyDetection : MonoBehaviour
     private Collider2D enemyBody;
     private Collider2D playerBody;
     private readonly ContactPoint2D[] floorContacts = new ContactPoint2D[16];
+    private readonly List<Collider2D> ignoredRescueColliders = new List<Collider2D>();
+    private WoodCrate trackedSupportCrate;
+    private bool trackedSupportCrateSeen;
+    private bool crateIdentifiedLogged;
+    private bool crateAttackLogged;
+    private bool crateDestroyedLogged;
+    private bool captureResumedLogged;
     private bool captureStarted;
     private bool captureComplete;
     private bool isCarrying;
@@ -72,6 +80,8 @@ public class EnemyDetection : MonoBehaviour
 
     private void OnDisable()
     {
+        RestoreRescueCollisionIgnores();
+
         if (!noiseSubscribed)
             return;
 
@@ -115,6 +125,8 @@ public class EnemyDetection : MonoBehaviour
         // 主角死亡
         if (playerHealth.IsDead)
         {
+            RestoreRescueCollisionIgnores();
+            ClearTrackedSupportCrate();
             StopEnemy();
             return;
         }
@@ -124,6 +136,14 @@ public class EnemyDetection : MonoBehaviour
         {
             HandleCapture();
             return;
+        }
+
+        CheckTrackedSupportCrate();
+
+        if (!playerHealth.IsDown)
+        {
+            RestoreRescueCollisionIgnores();
+            ClearTrackedSupportCrate();
         }
 
         if (playerHealth.IsDown)
@@ -200,7 +220,7 @@ public class EnemyDetection : MonoBehaviour
     private void HandleDownedPlayer()
     {
         bool nearby = Vector2.Distance(transform.position, player.position) <= detectionRange;
-        bool visible = nearby && HasLineOfSightToPlayer();
+        bool visible = nearby && HasLineOfSightToPlayer(true);
         if (nearby && enemyBody != null && playerBody != null)
         {
             Bounds a = enemyBody.bounds;
@@ -208,7 +228,7 @@ public class EnemyDetection : MonoBehaviour
             // A crate can hide the player's center while the upper body is visible.
             Vector2 eyes = new Vector2(a.center.x, a.max.y - 0.05f);
             Vector2 top = new Vector2(b.center.x, b.max.y - 0.05f);
-            if (visible || HasLineOfSight(eyes, top))
+            if (visible || HasLineOfSight(eyes, top, true))
             {
                 int count = playerBody.GetContacts(floorContacts);
                 bool grounded = false;
@@ -231,6 +251,12 @@ public class EnemyDetection : MonoBehaviour
 
         if (visible)
         {
+            if (crateDestroyedLogged && !captureResumedLogged)
+            {
+                captureResumedLogged = true;
+                Debug.Log("[EnemyAI] Recheck passed; capture resumed once grounded and safe.");
+            }
+
             HandleCapture();
             return;
         }
@@ -251,11 +277,27 @@ public class EnemyDetection : MonoBehaviour
         Vector2 ray = edge - origin;
         foreach (var hit in Physics2D.RaycastAll(origin, ray.normalized, ray.magnitude + 0.04f))
         {
-            if (hit.collider.isTrigger || hit.transform == transform ||
-                hit.transform.IsChildOf(transform)) continue;
-            if (hit.collider.GetComponentInParent<WoodCrate>() != crate) return false;
+            Collider2D hitCollider = hit.collider;
+            if (hitCollider == null || hitCollider.isTrigger || hitCollider.transform == transform ||
+                hitCollider.transform.IsChildOf(transform)) continue;
+
+            // The movable lighter is not a real barrier while rescuing a downed player.
+            if (IsThrownLighter(hitCollider))
+            {
+                IgnoreRescueCollision(hitCollider);
+                continue;
+            }
+
+            if (hitCollider.GetComponentInParent<WoodCrate>() != crate) return false;
             break;
         }
+
+        if (!crateIdentifiedLogged)
+        {
+            crateIdentifiedLogged = true;
+            Debug.Log("[EnemyAI] Crate identified as downed support.");
+        }
+        TrackSupportCrate(crate);
 
         StopEnemy();
         if (enemyBody.Distance(support).distance > crateAttackReach)
@@ -264,10 +306,81 @@ public class EnemyDetection : MonoBehaviour
         }
         else if (Time.time >= nextCrateHit)
         {
+            if (!crateAttackLogged)
+            {
+                crateAttackLogged = true;
+                Debug.Log("[EnemyAI] Crate attack begins.");
+            }
+
             nextCrateHit = Time.time + Mathf.Max(0.05f, crateAttackInterval);
             crate.TakeDamage(1);
+
+            if (crate == null && !crateDestroyedLogged)
+            {
+                crateDestroyedLogged = true;
+                Debug.Log("[EnemyAI] Support crate destroyed; rechecking current player.");
+            }
         }
         return true;
+    }
+
+    private static bool IsThrownLighter(Collider2D collider)
+    {
+        return collider != null &&
+            collider.GetComponent("ThrownLighter") != null;
+    }
+
+    private void TrackSupportCrate(WoodCrate crate)
+    {
+        trackedSupportCrate = crate;
+        trackedSupportCrateSeen = true;
+    }
+
+    private void CheckTrackedSupportCrate()
+    {
+        if (trackedSupportCrate != null || !trackedSupportCrateSeen)
+            return;
+
+        trackedSupportCrate = null;
+        trackedSupportCrateSeen = false;
+
+        if (crateDestroyedLogged)
+            return;
+
+        crateDestroyedLogged = true;
+        Debug.Log("[EnemyAI] Support crate destroyed; rechecking current player.");
+    }
+
+    private void ClearTrackedSupportCrate()
+    {
+        trackedSupportCrate = null;
+        trackedSupportCrateSeen = false;
+    }
+
+    private void IgnoreRescueCollision(Collider2D lighter)
+    {
+        if (enemyBody == null || lighter == null)
+            return;
+
+        if (Physics2D.GetIgnoreCollision(enemyBody, lighter))
+            return;
+
+        Physics2D.IgnoreCollision(enemyBody, lighter, true);
+        ignoredRescueColliders.Add(lighter);
+    }
+
+    private void RestoreRescueCollisionIgnores()
+    {
+        for (int i = 0; i < ignoredRescueColliders.Count; i++)
+        {
+            Collider2D lighter = ignoredRescueColliders[i];
+            if (enemyBody == null || lighter == null)
+                continue;
+
+            Physics2D.IgnoreCollision(enemyBody, lighter, false);
+        }
+
+        ignoredRescueColliders.Clear();
     }
 
     void HandleCapture()
@@ -295,7 +408,7 @@ public class EnemyDetection : MonoBehaviour
         }
 
         if (!isCarrying && !captureComplete &&
-            !HasLineOfSightToPlayer())
+            !HasLineOfSightToPlayer(true))
         {
             rb.velocity = new Vector2(0f, rb.velocity.y);
             return;
@@ -351,6 +464,7 @@ public class EnemyDetection : MonoBehaviour
             );
 
             captureComplete = true;
+            RestoreRescueCollisionIgnores();
 
             // 保存主角相对敌人的位置
             carryOffset =
@@ -425,18 +539,19 @@ public class EnemyDetection : MonoBehaviour
         );
     }
 
-    public bool HasLineOfSightToPlayer()
+    public bool HasLineOfSightToPlayer(bool ignoreThrownLighter = false)
     {
         if (player == null)
             return false;
 
         return HasLineOfSight(
             transform.position,
-            player.position
+            player.position,
+            ignoreThrownLighter
         );
     }
 
-    public bool HasLineOfSight(Vector2 from, Vector2 to)
+    public bool HasLineOfSight(Vector2 from, Vector2 to, bool ignoreThrownLighter = false)
     {
         Vector2 delta = to - from;
         float distance = delta.magnitude;
@@ -463,6 +578,9 @@ public class EnemyDetection : MonoBehaviour
                 continue;
 
             if (ignoreTriggersForLineOfSight && hit.isTrigger)
+                continue;
+
+            if (ignoreThrownLighter && IsThrownLighter(hit))
                 continue;
 
             if (hit.transform == transform ||

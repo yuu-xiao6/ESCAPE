@@ -1,6 +1,6 @@
 using UnityEngine;
 
-public class GasCanister : MonoBehaviour
+public class GasCanister : MonoBehaviour, IInteractable
 {
     [Header("交互设置")]
     public Transform player;
@@ -13,28 +13,51 @@ public class GasCanister : MonoBehaviour
 
     public bool IsLeaking { get { return isLeaking; } }
 
-    private void Update()
+    public string InteractionName
     {
-        if (player == null || gasRoom == null)
-            return;
+        get { return "\u7164\u6C14\u7F50"; }
+    }
 
-        float distance = Vector2.Distance(
-            player.position,
-            transform.position
-        );
-
-        // 玩家靠近并按下 E
-        if (distance <= interactRange &&
-            Input.GetKeyDown(KeyCode.E))
+    public string InteractionAction
+    {
+        get
         {
-            foreach (var other in FindObjectsOfType<GasCanister>())
-            {
-                if (other == this || !other.isActiveAndEnabled || other.player != player || other.gasRoom == null) continue;
-                float d = Vector2.Distance(player.position, other.transform.position);
-                if (d <= other.interactRange && (d < distance || (d == distance && other.GetInstanceID() < GetInstanceID()))) return;
-            }
-            ToggleLeak();
+            return isLeaking
+                ? "\u5173\u95ED\u9600\u95E8"
+                : "\u6253\u5F00\u9600\u95E8";
         }
+    }
+
+    public Vector2 InteractionPosition
+    {
+        get { return transform.position; }
+    }
+
+    public float InteractionRange
+    {
+        get { return Mathf.Max(0.01f, interactRange); }
+    }
+
+    public bool IsInteractionEligible
+    {
+        get
+        {
+            if (!isActiveAndEnabled || gasRoom == null || player == null)
+                return false;
+
+            InteractionManager manager = InteractionManager.Instance;
+            return manager == null || manager.PlayerTransform == player;
+        }
+    }
+
+    // 玩家靠近并按下 E
+    public bool TryInteract()
+    {
+        if (!isActiveAndEnabled || gasRoom == null)
+            return false;
+
+        ToggleLeak();
+        return true;
     }
 
     public void ToggleLeak()
@@ -51,7 +74,7 @@ public class GasCanister : MonoBehaviour
                 gameObject
             );
 
-            Debug.Log("煤气罐阀门已打开！");
+            Debug.Log("[Interaction] 煤气罐阀门已打开！");
         }
         else
         {
@@ -62,7 +85,7 @@ public class GasCanister : MonoBehaviour
                 gameObject
             );
 
-            Debug.Log("煤气罐阀门已关闭！");
+            Debug.Log("[Interaction] 煤气罐阀门已关闭！");
         }
     }
 
@@ -87,8 +110,14 @@ public class GasCanister : MonoBehaviour
             gasRoom.StopLeak(gameObject);
     }
 
+    private void OnEnable()
+    {
+        InteractionManager.Register(this);
+    }
+
     private void OnDisable()
     {
+        InteractionManager.Unregister(this);
         ForceClose(true);
     }
 }

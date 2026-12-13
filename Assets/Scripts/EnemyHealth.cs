@@ -5,6 +5,8 @@ public class EnemyHealth : MonoBehaviour
 {
     // 最大生命值
     public int maxHealth = 1;
+    public bool dropWeapon = true;
+    [Range(0f,1f)] public float weaponDropChance = 1f;
 
     // 当前生命值
     private int currentHealth;
@@ -38,6 +40,11 @@ public class EnemyHealth : MonoBehaviour
     void Die()
     {
         Debug.Log("敌人已死亡！");
+        Debug.Log("[Weapon] Enemy died: " + name);
+        if (dropWeapon && weaponDropChance > 0f &&
+            (weaponDropChance >= 1f || Random.value < weaponDropChance))
+            WeaponPickup.Spawn(transform.position, Vector2.right, null);
+        else Debug.Log("[Weapon] Death drop skipped by configuration or roll.");
         Destroy(gameObject);
     }
 }
