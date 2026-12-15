@@ -58,6 +58,7 @@ public class EnemyDetection : MonoBehaviour
     private bool captureResumedLogged;
     private bool captureStarted;
     private bool captureComplete;
+    public bool Captured => captureComplete;
     private bool isCarrying;
 
     private float nextFireTime;

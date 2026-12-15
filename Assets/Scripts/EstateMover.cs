@@ -25,6 +25,8 @@ public class EstateMover : MonoBehaviour {
     readonly List<EstateTransit> cars=new List<EstateTransit>();
     readonly List<EstateCable> lines=new List<EstateCable>();
     EnemyDetection reserveB,reserveC;
+    EscapeRun run;
+    EnemyDetection[] waveA,waveB,waveC;
     EnemyDetection[] patrols;
     BuildingPanel[] entrances;
     void Start(){
@@ -33,15 +35,15 @@ public class EstateMover : MonoBehaviour {
         foreach(var group in points.Where(p=>p.kind==EstatePoint.Kind.Lift).GroupBy(p=>p.transform.root))
             cars.Add(new EstateTransit(group.ToArray()));
         foreach(var p in points.Where(p=>p.kind==EstatePoint.Kind.Line))lines.Add(new EstateCable(p,art));
-        if((gameObject.scene.name!="Level01_Estate"&&!gameObject.scene.name.StartsWith("Level01_Estate_II"))||cars.Count!=3)return;
+        if(!GetComponent<EscapeRun>()&&(gameObject.scene.name!="Level01_Estate"&&!gameObject.scene.name.StartsWith("Level01_Estate_II"))||cars.Count!=3)return;
         var original=FindObjectOfType<EnemyDetection>();
         if(!original)return;
         original.transform.position=new Vector3(17,19);
         original.GetComponent<Rigidbody2D>().position=new Vector2(17,19);
         original.GetComponent<EnemyPatrol>().patrolDistance=6;
         original.detectionRange=9;
-        EnemyDetection Guard(string label,float x,bool ready){
-            var g=Instantiate(original,new Vector3(x,7),Quaternion.identity);
+        EnemyDetection Guard(string label,float x,bool ready,int floor=1){
+            var g=Instantiate(original,new Vector3(x,6*floor+1),Quaternion.identity);
             g.name=label;g.gameObject.SetActive(ready);
             g.GetComponent<EnemyPatrol>().patrolDistance=3;
             return g;
@@ -50,7 +52,15 @@ public class EstateMover : MonoBehaviour {
         reserveB=Guard("B1 entrance",90,false);
         reserveC=Guard("C1 entrance",146,false);
         patrols=new[]{original,entrance,reserveB,reserveC};
-        entrances=FindObjectsOfType<BuildingPanel>().Where(d=>!d.window&&d.InteractionPosition.y<20).ToArray();
+        run=GetComponent<EscapeRun>();
+        if(run){
+            waveA=new[]{Guard("A2 landing",19,false,2),Guard("A1 yard",31,false)};
+            waveB=new[]{Guard("B1 lobby",62,false),Guard("B4 laundry",73,false,4),Guard("B7 landing",79,false,7)};
+            waveC=new[]{Guard("C1 lobby",119,false),Guard("C5 laundry",131,false,5)};
+            patrols=patrols.Concat(waveA).Concat(waveB).Concat(waveC).ToArray();
+            Debug.Log("[Estate] Patrol roster "+patrols.Length+" / initially active 2");
+        }
+        entrances=FindObjectsOfType<BuildingPanel>().Where(d=>!d.window&&(run||d.InteractionPosition.y<20)).ToArray();
         Debug.Log("[Estate] A3 and A1 patrol active");
     }
     void Dispatch(ref EnemyDetection guard,float threshold){
@@ -82,7 +92,21 @@ public class EstateMover : MonoBehaviour {
                 }
             }
         }
-        Dispatch(ref reserveB,40);Dispatch(ref reserveC,98);
+        if(run){
+            // Commit each wave once. Offscreen checks still apply after backtracking.
+            if(run.Read||run.Knife||body.position.x>8||body.position.y<28)alarmA=true;
+            if(body.position.x>=32)alarmB=true;
+            if(body.position.x>=88)alarmC=true;
+            if(alarmA)Deploy(waveA);
+            if(alarmB){Deploy(waveB);Dispatch(ref reserveB,float.NegativeInfinity);}
+            if(alarmC){Deploy(waveC);Dispatch(ref reserveC,float.NegativeInfinity);}
+        }else{
+            Dispatch(ref reserveB,40);Dispatch(ref reserveC,98);
+        }
+    }
+    bool alarmA,alarmB,alarmC;
+    void Deploy(EnemyDetection[] team){
+        for(int i=0;i<team.Length;i++)Dispatch(ref team[i],float.NegativeInfinity);
     }
     void Pause(Behaviour b){if(b&&b.enabled){paused.Add(b);b.enabled=false;}}
     public bool Enter(EstatePoint p){
