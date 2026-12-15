@@ -16,6 +16,7 @@ public class EnemyBullet : MonoBehaviour
     private Transform owner;
     private bool hasHit;
     private bool playerShot;
+    public bool IsPlayerShot => playerShot;
 
     public void InitializePlayer(Vector2 direction, Transform shooter, int power)
     {

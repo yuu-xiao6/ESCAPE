@@ -38,15 +38,18 @@ public class PlayerController : MonoBehaviour
         if (slideMaterial != null) Destroy(slideMaterial);
     }
 
+    internal static bool JumpPressed => Input.GetKeyDown(KeyCode.W) || Input.GetKeyDown(KeyCode.Space);
+
     void Update()
     {
         // 获取左右移动输入
         moveInput = Input.GetAxisRaw("Horizontal");
 
         // 跳跃
-        if (Input.GetKeyDown(KeyCode.Space) && isGrounded && rb != null)
+        if (JumpPressed && isGrounded && rb != null && rb.velocity.y <= 0.1f)
         {
             rb.velocity = new Vector2(rb.velocity.x, jumpForce);
+            Debug.Log("[Player] Ground jump");
             isGrounded = false;
         }
 

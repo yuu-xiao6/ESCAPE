@@ -396,13 +396,18 @@ public class EnemyDetection : MonoBehaviour
                 patrol.enabled = false;
 
             // 清除场景中的敌人子弹
-            EnemyBullet[] bullets =
-                FindObjectsOfType<EnemyBullet>();
-
-            foreach (EnemyBullet bullet in bullets)
+            int removed = 0, preserved = 0;
+            foreach (EnemyBullet bullet in FindObjectsOfType<EnemyBullet>())
             {
+                if (bullet.IsPlayerShot)
+                {
+                    preserved++;
+                    continue;
+                }
                 Destroy(bullet.gameObject);
+                removed++;
             }
+            Debug.Log($"[EnemyAI] Capture started: cleared enemy shots={removed}, kept player shots={preserved}.");
 
             Debug.Log("主角倒地，敌人开始抓捕！");
         }
@@ -541,9 +546,17 @@ public class EnemyDetection : MonoBehaviour
 
     public bool HasLineOfSightToPlayer(bool ignoreThrownLighter = false)
     {
-        if (player == null)
-            return false;
+        if (player == null) return false;
 
+        if (player.TryGetComponent<EstateMover>(out var mover) && mover.Hidden)
+        {
+            // A search is local, never route guards to an unseen hiding spot.
+            if (!patrol || !(patrol.IsSearching || patrol.IsInvestigating) ||
+                Vector2.Distance(transform.position, mover.active.transform.position) > 1.7f ||
+                !HasLineOfSight(transform.position, player.position)) return false;
+            Debug.Log("[Estate] Search discovered " + mover.active.name);
+            mover.Release();
+        }
         return HasLineOfSight(
             transform.position,
             player.position,

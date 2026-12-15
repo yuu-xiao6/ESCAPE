@@ -599,6 +599,12 @@ public sealed class InteractionManager : MonoBehaviour
             return false;
         }
 
+        if (playerHealth && playerHealth.TryGetComponent<EstateMover>(out var mover) &&
+            mover.active && (!mover.Hidden || !ReferenceEquals(interactable, mover.active)))
+        {
+            reason = "occupied";
+            return false;
+        }
         if (!interactable.IsInteractionEligible)
         {
             reason = "ineligible";
