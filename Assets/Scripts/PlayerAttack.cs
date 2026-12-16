@@ -58,12 +58,33 @@ public class PlayerAttack : MonoBehaviour
         }
     }
 
+    bool Clear(Vector2 destination)
+    {
+        if(!EscapeRules.Current)return true;
+        foreach(var hit in Physics2D.LinecastAll(transform.position,destination))
+            if(!hit.collider.isTrigger && (hit.collider.GetComponent<TerrainBlock>() ||
+                hit.collider.GetComponentInParent<BuildingPanel>()))return false;
+        return true;
+    }
+    public static Vector2 Aim(Vector2 from,float facing)
+    {
+        if(EscapeRules.Current){
+            if(Input.GetKey(KeyCode.LeftShift)&&Camera.main){
+                Vector2 v=(Vector2)Camera.main.ScreenToWorldPoint(Input.mousePosition)-from;
+                if(v.sqrMagnitude>.01f)return v.normalized;
+            }
+            if(Input.GetKey(KeyCode.S))return Vector2.down;
+        }
+        return Vector2.right*facing;
+    }
     void Attack()
     {
         if (attackPoint == null)
             return;
 
         // ¼ì²âµÐÈË
+        Vector2 aim=Aim(transform.position,facingDirection);
+        if(EscapeRules.Current)attackPoint.position=transform.position+(Vector3)aim;
         Collider2D[] hitEnemies =
             Physics2D.OverlapCircleAll(
                 attackPoint.position,
@@ -79,7 +100,7 @@ public class PlayerAttack : MonoBehaviour
             EnemyHealth enemyHealth =
                 enemy.GetComponentInParent<EnemyHealth>();
 
-            if (enemyHealth != null)
+            if (enemyHealth != null && Clear(enemy.bounds.center))
                 damagedEnemies.Add(enemyHealth);
         }
 
@@ -109,7 +130,7 @@ public class PlayerAttack : MonoBehaviour
             WoodCrate crate =
                 obj.GetComponentInParent<WoodCrate>();
 
-            if (crate != null)
+            if (crate != null && Clear(obj.bounds.center))
                 damagedCrates.Add(crate);
         }
 
@@ -117,6 +138,16 @@ public class PlayerAttack : MonoBehaviour
         {
             if (!DamageRules.IsIndestructible(crate.gameObject))
                 crate.TakeDamage(attackDamage);
+        }
+        if(EscapeRules.Current){
+            var run=GetComponent<EscapeRun>();
+            if(run&&!run.Knife)return;
+            foreach(var h in Physics2D.RaycastAll(transform.position,aim,1+attackRange)){
+                if(h.collider.isTrigger||h.transform==transform||h.transform.IsChildOf(transform))continue;
+                if(h.collider.TryGetComponent<TerrainBlock>(out var tile))
+                    tile.Hit(TerrainBlock.Impact.Blade,attackDamage);
+                break;
+            }
         }
 
         Debug.Log("Ð¡µ¶¹¥»÷£¡");

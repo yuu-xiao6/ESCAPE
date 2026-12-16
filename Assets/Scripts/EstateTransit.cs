@@ -9,6 +9,10 @@ public sealed class EstateTransit {
     readonly List<Collider2D> ignored=new List<Collider2D>();
     readonly List<BoxCollider2D> shell=new List<BoxCollider2D>();
     FixedJoint2D joint;
+    AudioSource motor;
+    float nextMotor;
+    public bool Carries(Collider2D c)=>c&&passenger==c;
+    public bool Free=>!Moving&&!passenger;
     Collider2D passenger;
     Vector2 destination;
     int goal=1;
@@ -25,6 +29,7 @@ public sealed class EstateTransit {
         foreach(var p in points)p.car=this;
         var door=points[0].transform.parent.Find("Lift doors").GetComponent<SpriteRenderer>();
         car=new GameObject("Estate cabin").AddComponent<Rigidbody2D>();
+        if(EscapeRules.Current)motor=car.gameObject.AddComponent<AudioSource>();
         car.bodyType=RigidbodyType2D.Kinematic;
         car.position=destination=points.First(p=>p.floor==1).transform.position;
         Frame(door,0,-.84f,2.56f,.14f);
@@ -51,6 +56,7 @@ public sealed class EstateTransit {
         var next=stops.FirstOrDefault(s=>s.floor==p.floor+step);
         var c=rb.GetComponent<Collider2D>();
         if(!next||!Inside(p,c))return false;
+        if(EscapeRules.Current && !EscapeRules.Current.routes.Supported(next.transform.position))return false;
         goal=next.floor;destination=next.transform.position;
         passenger=c;
         // Only bypass the horizontal hallway slabs crossed in the rear lane.
@@ -69,12 +75,20 @@ public sealed class EstateTransit {
     public void Tick(EstateMover actor){
         if(!Moving)return;
         if(Vector2.Distance(car.position,destination)>.002f){
-            car.MovePosition(Vector2.MoveTowards(car.position,destination,(passenger?5:30)*Time.fixedDeltaTime));
-        }else{ Floor=goal;Debug.Log("[Estate] Arrived "+Floor);if(passenger)actor.Release(); }
+            float speed=passenger?5:30;
+            var rules=EscapeRules.Current;
+            if(rules){
+                speed=rules.liftSpeed;
+                if(Time.time>=nextMotor){nextMotor=Time.time+1;rules.sounds?.Play(motor,EstateSounds.Cue.Motor,car.position);}
+            }
+            car.MovePosition(Vector2.MoveTowards(car.position,destination,speed*Time.fixedDeltaTime));
+        }else{ Floor=goal;Debug.Log("[Estate] Arrived "+Floor);if(motor)motor.Stop();
+            if(passenger&&passenger.attachedRigidbody==actor.GetComponent<Rigidbody2D>())actor.Release();
+            else Exit(); }
     }
     public void Exit(){
         if(joint){joint.enabled=false;Object.Destroy(joint);}
-        foreach(var b in shell)b.enabled=false;
+        foreach(var b in shell)if(b)b.enabled=false;
         foreach(var slab in ignored)if(slab&&passenger)Physics2D.IgnoreCollision(passenger,slab,false);
         ignored.Clear();passenger=null;
     }

@@ -9,6 +9,14 @@ public class GrayboxTraversal : MonoBehaviour, IInteractable
         public string label;
         public Vector2 bottom, top;
         public Collider2D upperDeck;
+        [System.NonSerialized] public Collider2D[] upperTiles;
+        public void Ignore(Collider2D shape,bool ignore){
+            if(upperTiles==null){
+                if(upperDeck)Physics2D.IgnoreCollision(shape,upperDeck,ignore);
+                return;
+            }
+            foreach(var c in upperTiles)if(c&&c.enabled)Physics2D.IgnoreCollision(shape,c,ignore);
+        }
     }
     public Flight[] flights;
     public float speed=5f;
@@ -42,6 +50,9 @@ public class GrayboxTraversal : MonoBehaviour, IInteractable
         UnityEngine.SceneManagement.SceneManager.MoveGameObjectToScene(track,gameObject.scene);
         surface=track.AddComponent<EdgeCollider2D>();
         surface.enabled=false;
+    }
+    public void ExcludeGuard(Collider2D c){
+        if(c&&surface&&surface.enabled)Physics2D.IgnoreCollision(c,surface);
     }
     void OnEnable()=>InteractionManager.Register(this);
     void OnDisable(){
@@ -102,7 +113,8 @@ public class GrayboxTraversal : MonoBehaviour, IInteractable
             var tail=Vector2.right*side*5;
             surface.points=new[]{lane.bottom-tail,lane.bottom,lane.top,lane.top+tail};
             surface.enabled=true;
-            Physics2D.IgnoreCollision(shape,lane.upperDeck,true);
+            if(EscapeRules.Current)foreach(var g in EscapeRules.Current.guards)if(g)ExcludeGuard(g.GetComponent<Collider2D>());
+            lane.Ignore(shape,true);
             body.velocity=Vector2.zero;
             return;
         }
@@ -142,7 +154,7 @@ public class GrayboxTraversal : MonoBehaviour, IInteractable
     void Leave(){
         if(!aligning){
             surface.enabled=false;
-            if(lane.upperDeck)Physics2D.IgnoreCollision(shape,lane.upperDeck,false);
+            lane.Ignore(shape,false);
             FloorY=Along>length*.5f?lane.top.y:lane.bottom.y;
         }
         body.velocity=Vector2.zero;

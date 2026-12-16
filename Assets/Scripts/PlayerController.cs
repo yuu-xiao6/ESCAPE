@@ -46,13 +46,19 @@ public class PlayerController : MonoBehaviour
         moveInput = Input.GetAxisRaw("Horizontal");
 
         // ÌøÔ¾
-        if (JumpPressed && isGrounded && rb != null && rb.velocity.y <= 0.1f)
+        if (JumpPressed) TryJump();
+        MovementNoise();
+    }
+    void TryJump(){
+        if(isGrounded && rb != null && rb.velocity.y <= 0.1f)
         {
             rb.velocity = new Vector2(rb.velocity.x, jumpForce);
             Debug.Log("[Player] Ground jump");
             isGrounded = false;
         }
 
+        }
+    void MovementNoise(){
         if (enableMovementNoise && rb != null)
         {
             if (isGrounded && !wasGrounded)
@@ -95,6 +101,7 @@ public class PlayerController : MonoBehaviour
     private float HorizontalVelocity()
     {
         float desired = moveInput * moveSpeed;
+        if(EscapeRules.Current&&Input.GetKey(KeyCode.LeftControl))desired*=.35f;
         if (desired == 0f) return 0f;
         // Avoid pushing into vertical surfaces and generating friction against gravity.
         int count = rb.GetContacts(movementContacts);
@@ -122,5 +129,9 @@ public class PlayerController : MonoBehaviour
     void OnCollisionExit2D(Collision2D collision)
     {
         isGrounded = false;
+        if(EscapeRules.Current&&rb){
+            int n=rb.GetContacts(movementContacts);
+            for(int i=0;i<n;i++)if(movementContacts[i].normal.y>.5f){isGrounded=true;break;}
+        }
     }
 }

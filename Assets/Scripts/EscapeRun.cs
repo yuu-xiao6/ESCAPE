@@ -15,7 +15,7 @@ public sealed class EscapeRun : MonoBehaviour {
     PlayerAttack attack;
     bool reviewing;
     float woke;
-    EnemyDetection[] guards;
+    System.Collections.Generic.List<EnemyDetection> guards;
     bool warnedB,warnedC;
     string alert;
     float alertUntil;
@@ -26,9 +26,9 @@ public sealed class EscapeRun : MonoBehaviour {
     }
     System.Collections.IEnumerator Start(){
         yield return null;
-        guards=FindObjectsOfType<EnemyDetection>(true);
-        foreach(var g in guards)g.aimTime=g.gameObject.activeSelf?2.6f:1.85f;
-        Debug.Log("[Run] Guards ready "+guards.Length);
+        guards=EscapeRules.Current?EscapeRules.Current.guards:new System.Collections.Generic.List<EnemyDetection>(FindObjectsOfType<EnemyDetection>(true));
+        if(!EscapeRules.Current)foreach(var g in guards)g.aimTime=g.gameObject.activeSelf?2.6f:1.85f;
+        Debug.Log("[Run] Guards ready "+guards.Count);
     }
     public void Take(bool letter){
         if(letter){Read=true;noteUntil=Time.time+12;Debug.Log("[Run] Note read");}
@@ -105,10 +105,13 @@ public sealed class EscapeRun : MonoBehaviour {
             if(GetComponent<GrayboxTraversal>().OnStairs)target="沿楼梯下行 · 到平台后继续向右";
             if(health.IsDown)target="已倒地 · 等待结局或 F9 重试";
             if(!Read&&Time.time-woke<3)target="A 栋 501 · 门外有人敲门。E 阅读字条";
+            if(EscapeRules.Current&&EscapeRules.Current.AlertLevel>0)
+                target=(EscapeRules.Current.AlertLevel==1?"[!] ":"[!!] ")+target;
             Box(60,target+"    |    "+(Knife?"已持刀":"徒手")+"    |    专注 "+(int)focus);
             if(Time.time<until)Box(110,"聆听   "+Echo);
             else if(Time.time<alertUntil)Box(110,alert);
             if(Time.time<noteUntil&&(x<9||reviewing))Box(165,"我把你从楼道拖回来了。别开左边的窗，他们在楼下。\n刀在右手边。听脚步，穿过三栋楼，从 C 栋一楼后巷走。\n如果有人问起我，就说你从没醒过。",116);
+            if(EscapeRules.Current)Box(612,"Ctrl \u6162\u8d70   Shift + \u9f20\u6807 \u7784\u51c6   S \u5411\u4e0b\u653b\u51fb   R \u6362\u5f39");
             Box(655,"E 互动   ↑↓ 切换   Q 聆听   左键近战 / 持枪时右键近战   Tab 字条   F9 重试");
         }
         GUI.matrix=old;

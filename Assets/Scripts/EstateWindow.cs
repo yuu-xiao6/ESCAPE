@@ -4,6 +4,8 @@ public sealed class EstateWindow : MonoBehaviour,IInteractable {
     public EstateMover actor;
     public BuildingPanel panel;
     public bool barred;
+    bool breached;
+    public void Breach(){Open=breached=true;barred=false;}
     public bool Open {get;private set;}
     public string InteractionName=>"窗户";
     public string InteractionAction=>barred?"已封锁":Open?"翻窗 / S+E 关窗":"开窗";
@@ -19,8 +21,8 @@ public sealed class EstateWindow : MonoBehaviour,IInteractable {
         if(barred||Mathf.Abs(dx)<.55f||Mathf.Abs(rb.velocity.y)>.15f||Mathf.Abs(rb.position.y-transform.position.y-.77f)>.1f){
             Debug.Log("[Estate] Window unavailable "+transform.position);return false;
         }
-        if(!Open||Input.GetKey(KeyCode.S)){
-            Open=!Open;
+        if(!breached&&(!Open||Input.GetKey(KeyCode.S))){
+            Open=!Open; TerrainBlock.Invalidate();
             panel.barrier.enabled=!Open;
             foreach(var r in panel.parts)if(r)r.enabled=!Open;
             Debug.Log("[Estate] Window open="+Open);return true;

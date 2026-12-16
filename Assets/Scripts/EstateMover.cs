@@ -36,6 +36,7 @@ public class EstateMover : MonoBehaviour {
             cars.Add(new EstateTransit(group.ToArray()));
         foreach(var p in points.Where(p=>p.kind==EstatePoint.Kind.Line))lines.Add(new EstateCable(p,art));
         if(!GetComponent<EscapeRun>()&&(gameObject.scene.name!="Level01_Estate"&&!gameObject.scene.name.StartsWith("Level01_Estate_II"))||cars.Count!=3)return;
+        if(EscapeRules.Current&&EscapeRules.Current.template)return;
         var original=FindObjectOfType<EnemyDetection>();
         if(!original)return;
         original.transform.position=new Vector3(17,19);
@@ -74,7 +75,7 @@ public class EstateMover : MonoBehaviour {
     }
     void LateUpdate(){
         foreach(var line in lines)line.Tick();
-        if(patrols!=null){
+        if(patrols!=null&&!EscapeRules.Current){
             foreach(var g in patrols){
                 if(!g||!g.isActiveAndEnabled)continue;
                 // Detection suspends patrol on visual contact. Close distance only on this deck.

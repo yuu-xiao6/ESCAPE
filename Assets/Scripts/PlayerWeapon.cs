@@ -35,7 +35,7 @@ public sealed class PlayerWeapon : MonoBehaviour
         State("E pickup: equipped. LMB fire, RMB melee, R reload, H drop");
     }
     public void ReadInput(float facing) {
-        direction=Vector2.right*facing;
+        direction=PlayerAttack.Aim(health.transform.position,facing);
         display.localScale=new Vector3(facing,1,1);
         if(!Equipped) return;
         if(Input.GetKeyDown(KeyCode.H)) { Drop(); return; }
@@ -75,7 +75,8 @@ public sealed class PlayerWeapon : MonoBehaviour
         if(Rounds<=0) return Fail("empty");
         if(Time.time<nextShot) return Fail("cooldown");
         if(!bullet) return Fail("missing bullet");
-        var shot=Instantiate(bullet,muzzle.position,Quaternion.identity);
+        var origin=EscapeRules.Current ? health.transform.position+(Vector3)direction*.55f : muzzle.position;
+        var shot=Instantiate(bullet,origin,Quaternion.identity);
         shot.InitializePlayer(direction,health.transform,damage);
         Rounds--;
         nextShot=Time.time+interval;
