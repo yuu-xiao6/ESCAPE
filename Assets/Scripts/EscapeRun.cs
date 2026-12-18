@@ -173,11 +173,66 @@ public sealed class EscapeRun : MonoBehaviour {
         }
     }
     void Alert(string text){alert=text;alertUntil=Time.time+3;Debug.Log("[Run] "+text);}
+    [System.Serializable]
+    public sealed class PromptBars {
+        public GameObject root,backdrop;
+        public TMPro.TMP_Text status,quiet,warning,note,combat,controls,ending;
+        public bool Ready=>root&&backdrop&&status&&quiet&&warning&&note&&combat&&controls&&ending;
+
+        public static void Show(TMPro.TMP_Text label,bool visible,string value=null){
+            var bar=label.transform.parent.gameObject;
+            if(bar.activeSelf!=visible)bar.SetActive(visible);
+            if(visible&&value!=null&&label.text!=value)label.text=value;
+        }
+    }
+    public PromptBars prompts;
+    bool useCanvas;
+    void OnEnable(){
+        useCanvas=prompts!=null&&prompts.Ready;
+        if(useCanvas){
+            prompts.root.SetActive(true);
+            Debug.Log("[Run] Canvas prompt bars ready");
+        }else if(gameObject.scene.name=="Level01_Playable")
+            Debug.LogWarning("[Run] Missing prompt bindings, using legacy HUD");
+    }
+    void OnDisable(){
+        if(useCanvas&&prompts.root)prompts.root.SetActive(false);
+    }
+    string StatusText(){
+        float x=transform.position.x;
+        string target=!Read&&x<8?"醒来 · E 阅读床边字条":!Knife&&x<8?"向右走到桌边 · E 拿刀":!Heard?"Q 聆听脚步":transform.position.y>10?"找楼梯上口 · E 进入，S 下楼":"向右穿过院落 · C 栋一楼绿色出口";
+        if(GetComponent<GrayboxTraversal>().OnStairs)target="沿楼梯下行 · 到平台后继续向右";
+        if(health.IsDown)target="已倒地 · 等待结局或 F9 重试";
+        if(!Read&&Time.time-woke<3)target="A 栋 501 · 门外有人敲门。E 阅读字条";
+        if(EscapeRules.Current&&EscapeRules.Current.AlertLevel>0)
+            target=(EscapeRules.Current.AlertLevel==1?"[!] ":"[!!] ")+target;
+        return target+"    |    "+(Knife?"已持刀":"徒手")+"    |    专注 "+(int)focus;
+    }
+    bool Quiet=>Time.time<until&&!health.IsDown&&pulses.Count==0;
+    bool ShowingNote=>Time.time<noteUntil&&(transform.position.x<9||reviewing);
+    void LateUpdate(){
+        if(!useCanvas)return;
+        bool playing=Result==null;
+        var ui=prompts;
+        if(ui.backdrop.activeSelf==playing)ui.backdrop.SetActive(!playing);
+        PromptBars.Show(ui.ending,!playing,playing?null:Result+"\n按 Enter 再来一次");
+        PromptBars.Show(ui.status,playing,playing?StatusText():null);
+        PromptBars.Show(ui.quiet,playing&&Quiet);
+        PromptBars.Show(ui.warning,playing&&!Quiet&&Time.time<alertUntil,alert);
+        PromptBars.Show(ui.note,playing&&ShowingNote);
+        PromptBars.Show(ui.combat,playing&&EscapeRules.Current);
+        PromptBars.Show(ui.controls,playing);
+    }
     void OnGUI(){
         GUI.depth=-50;
         float scale=Mathf.Min(Screen.width/1280f,Screen.height/720f);
         if(scale<=0)return;
         var old=GUI.matrix;GUI.matrix=Matrix4x4.Scale(new Vector3(scale,scale,1));
+        if(useCanvas){
+            if(Result==null&&Time.time<until&&!health.IsDown)DrawPulses(scale);
+            GUI.matrix=old;
+            return;
+        }
         var style=new GUIStyle(GUI.skin.box){font=font,fontSize=21,alignment=TextAnchor.MiddleCenter};
         style.normal.textColor=Color.white;
         void Box(float y,string text,float h=44){
@@ -189,17 +244,10 @@ public sealed class EscapeRun : MonoBehaviour {
             GUI.color=new Color(0,0,0,.72f);GUI.DrawTexture(new Rect(0,0,Screen.width/scale,Screen.height/scale),Texture2D.whiteTexture);GUI.color=Color.white;
             style.fontSize=34;Box(245,Result+"\n按 Enter 再来一次",165);
         }else{
-            float x=transform.position.x;
-            string target=!Read&&x<8?"醒来 · E 阅读床边字条":!Knife&&x<8?"向右走到桌边 · E 拿刀":!Heard?"Q 聆听脚步":transform.position.y>10?"找楼梯上口 · E 进入，S 下楼":"向右穿过院落 · C 栋一楼绿色出口";
-            if(GetComponent<GrayboxTraversal>().OnStairs)target="沿楼梯下行 · 到平台后继续向右";
-            if(health.IsDown)target="已倒地 · 等待结局或 F9 重试";
-            if(!Read&&Time.time-woke<3)target="A 栋 501 · 门外有人敲门。E 阅读字条";
-            if(EscapeRules.Current&&EscapeRules.Current.AlertLevel>0)
-                target=(EscapeRules.Current.AlertLevel==1?"[!] ":"[!!] ")+target;
-            Box(60,target+"    |    "+(Knife?"已持刀":"徒手")+"    |    专注 "+(int)focus);
-            if(Time.time<until&&!health.IsDown&&pulses.Count==0)Box(110,"附近很安静");
+            Box(60,StatusText());
+            if(Quiet)Box(110,"附近很安静");
             else if(Time.time<alertUntil)Box(110,alert);
-            if(Time.time<noteUntil&&(x<9||reviewing))Box(165,"我把你从楼道拖回来了。别开左边的窗，他们在楼下。\n刀在右手边。听脚步，穿过三栋楼，从 C 栋一楼后巷走。\n如果有人问起我，就说你从没醒过。",116);
+            if(ShowingNote)Box(165,"我把你从楼道拖回来了。别开左边的窗，他们在楼下。\n刀在右手边。听脚步，穿过三栋楼，从 C 栋一楼后巷走。\n如果有人问起我，就说你从没醒过。",116);
             if(EscapeRules.Current)Box(612,"Ctrl \u6162\u8d70   Shift + \u9f20\u6807 \u7784\u51c6   S \u5411\u4e0b\u653b\u51fb   R \u6362\u5f39");
             Box(655,"E 互动   ↑↓ 切换   Q 聆听   左键近战 / 持枪时右键近战   Tab 字条   F9 重试");
             if(Time.time<until&&!health.IsDown)DrawPulses(scale);
