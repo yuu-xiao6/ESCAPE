@@ -1,0 +1,9 @@
+Unity 导入说明
+图集: unity_sprite_atlas.png，6列 x 5行，每格 384x560
+行顺序: walk(6帧) / run(6帧) / idle(4帧) / jump(4帧) / crouch(4帧)，空格为透明
+Texture Type: Sprite (2D and UI)
+Sprite Mode: Multiple，在 Sprite Editor 里按 Grid By Cell Size 切分，Cell Size 384x560
+Pivot: Bottom（脚底对齐，切换动作不会上下跳）
+Pixels Per Unit: 256（人物站立高约2个Unity单位；想让人物约1单位高就用512）
+Filter Mode: Point (no filter)，Compression: None，Generate Mip Maps 关闭
+帧率参考: walk约8fps，run约11fps，idle约4fps往返，jump约5fps，crouch约5fps往返

@@ -1,30 +1,32 @@
+using System;
 using System.Collections.Generic;
 using UnityEngine;
 
 public class PlayerAttack : MonoBehaviour
 {
-    // ¹¥»÷ÅÐ¶¨µã
+    // ï¿½ï¿½ï¿½ï¿½ï¿½Ð¶ï¿½ï¿½ï¿½
     public Transform attackPoint;
 
-    // ¹¥»÷·¶Î§
+    // ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½Î§
     public float attackRange = 0.7f;
 
-    // ¹¥»÷ÉËº¦
+    // ï¿½ï¿½ï¿½ï¿½ï¿½Ëºï¿½
     public int attackDamage = 1;
 
-    // ¹¥»÷ÀäÈ´Ê±¼ä
+    // ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½È´Ê±ï¿½ï¿½
     public float attackCooldown = 0.4f;
 
-    // µÐÈËËùÔÚÍ¼²ã
+    // ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½Í¼ï¿½ï¿½
     public LayerMask enemyLayers;
 
-    // ÐÂÔö£º¿ÉÆÆ»µÎïÌåËùÔÚÍ¼²ã
+    // ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½Æ»ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½Í¼ï¿½ï¿½
     public LayerMask destructibleLayers;
 
     private float nextAttackTime;
     private float facingDirection = 1f;
 
     private PlayerWeapon weapon;
+    public event Action<float> MeleeAttackStarted;
 
     void Start()
     {
@@ -63,7 +65,9 @@ public class PlayerAttack : MonoBehaviour
         if (attackPoint == null)
             return;
 
-        // ¼ì²âµÐÈË
+        MeleeAttackStarted?.Invoke(facingDirection);
+
+        // ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½
         Collider2D[] hitEnemies =
             Physics2D.OverlapCircleAll(
                 attackPoint.position,
@@ -89,7 +93,7 @@ public class PlayerAttack : MonoBehaviour
                 enemyHealth.TakeDamage(attackDamage);
         }
 
-        // ÐÂÔö£º¼ì²â¿ÉÆÆ»µÎïÌå
+        // ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½Æ»ï¿½ï¿½ï¿½ï¿½ï¿½
         int destructibleMask = destructibleLayers.value != 0
             ? destructibleLayers.value
             : Physics2D.AllLayers;
@@ -119,7 +123,7 @@ public class PlayerAttack : MonoBehaviour
                 crate.TakeDamage(attackDamage);
         }
 
-        Debug.Log("Ð¡µ¶¹¥»÷£¡");
+        Debug.Log("Ð¡ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½");
     }
 
     void OnDrawGizmosSelected()
