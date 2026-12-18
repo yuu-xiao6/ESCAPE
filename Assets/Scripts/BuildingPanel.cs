@@ -34,6 +34,7 @@ public sealed class BuildingPanel : MonoBehaviour,IInteractable
             }
         }
         Open=!Open;
+        TerrainBlock.Invalidate();
         barrier.enabled=!Open;
         foreach(var r in parts)if(r)r.enabled=!Open;
         Debug.Log("[Building] "+name+(Open?" opened":" closed"));

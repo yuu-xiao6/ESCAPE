@@ -30,6 +30,7 @@ public static partial class EscapeChecks
             case "compat":test=Compat();break;
             case "flank":test=Play(true);break;
             case "play":test=Play();break;
+            case "damage":test=DamageTest();break;
             case "terrain": test=Terrain();break;
         }
     }
@@ -60,14 +61,15 @@ public static partial class EscapeChecks
         var route=new System.Collections.Generic.Queue<EstateRoutes.Step>();
         Vector2 p=new Vector2(15.5f,18.77f),q=p+Vector2.down*6;
         Check(rules.routes.Plan(p+Vector2.left,q,route)&&route.Any(t=>t.stair!=null),"route before breach");
-        Physics2D.OverlapPointAll(p-Vector2.up).First(c=>c.GetComponent<TerrainBlock>()).GetComponent<TerrainBlock>().Hit(TerrainBlock.Impact.Blast,4);
+        var support=Physics2D.OverlapPointAll(p-Vector2.up).First(c=>c.GetComponent<TerrainBlock>());
+        if(TerrainBlock.TryCell(support,out var slab))slab.Hit(TerrainBlock.Impact.Blast,4);
         Check(rules.routes.Plan(p+Vector2.left,q,route)&&route.Peek().drop,"route after breach");
         Place(rb,14.5f,18.77f);guard.Assist(q);yield return new WaitForSeconds(2);
         Check(Mathf.Abs(rb.position.y-12.77f)<.15f,"guard drops through breach "+rb.position);
     }
     static IEnumerator Terrain(){
         EmptyLevel();
-        var tiles=O.FindObjectsOfType<TerrainBlock>();
+        var tiles=O.FindObjectsOfType<TerrainBlock>().SelectMany(b=>b.Cells).ToArray();
         Check(tiles.Length>1500&&stairs.flights.Length==21,"level tiles "+tiles.Length+" stairs "+stairs.flights.Length);
         var stack=Physics2D.OverlapPointAll(new Vector2(14.5f,5.8f)).Where(c=>!c.isTrigger).ToArray();
         Check(stack.Length==1&&stack[0].GetComponent<TerrainBlock>(),"single ground support");
@@ -80,7 +82,7 @@ public static partial class EscapeChecks
         }
         Check(!stairs.OnStairs&&Mathf.Abs(body.position.y-12.77f)<.15f,"stair descent "+body.position);
         Place(body,15,12.77f);yield return new WaitForSeconds(.2f);
-        foreach(var b in tiles)if(b.Deck&&Mathf.Abs(b.transform.position.y-11.82f)<.1f&&Mathf.Abs(b.transform.position.x-15)<1)
+        foreach(var b in tiles)if(b.Deck&&Mathf.Abs(b.Position.y-11.82f)<.1f&&Mathf.Abs(b.Position.x-15)<1)
             b.Hit(TerrainBlock.Impact.Blast,3);
         yield return new WaitForSeconds(1.5f);
         Check(Mathf.Abs(body.position.y-6.77f)<.15f,"player through breach "+body.position);

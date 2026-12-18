@@ -22,10 +22,11 @@ public sealed class BuildingLayout : MonoBehaviour
                 if(m.kind!=BuildingModule.Kind.Stair || !m.ValidStair)continue;
                 Vector2 low=m.bottom.position, high=m.top.position;
                 var upper=tiles.FindAll(t=>t.Deck && Mathf.Abs(t.Shape.bounds.max.y-high.y)<.09f &&
-                    Mathf.Abs(t.transform.position.x-high.x)<Mathf.Abs(high.x-low.x)+6);
+                    Mathf.Abs(t.Position.x-high.x)<Mathf.Abs(high.x-low.x)+6);
                 if(upper.Count==0)continue;
                 routes.Add(new GrayboxTraversal.Flight{bottom=low,top=high,label=m.name+" "+low,
                     upperTiles=upper.ConvertAll(t=>(Collider2D)t.Shape).ToArray()});
+                EstateDamage.Stair(m,routes[routes.Count-1]);
             }
             GetComponent<GrayboxTraversal>().flights=routes.ToArray();
             EscapeRules.Current.routes=new EstateRoutes(tiles,routes.ToArray());

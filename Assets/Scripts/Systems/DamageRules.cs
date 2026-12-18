@@ -49,7 +49,6 @@ public static class DamageRules
         if (IsIndestructible(crate.gameObject))
             return false;
 
-        crate.TakeDamage(damage);
-        return true;
+        return crate.Hit(TerrainBlock.Impact.Shot,damage);
     }
 }

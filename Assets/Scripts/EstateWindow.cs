@@ -35,6 +35,7 @@ public sealed class EstateWindow : MonoBehaviour,IInteractable {
         var mid=(center+(Vector2)c.bounds.center)*.5f;
         foreach(var hit in Physics2D.OverlapBoxAll(mid,new Vector2(size.x+Mathf.Abs(target.x-rb.position.x),size.y-.04f),0)){
             if(hit.isTrigger||hit.attachedRigidbody==rb||hit.transform.IsChildOf(transform))continue;
+            if(TerrainBlock.TryCell(hit,out var cell)&&cell.Source&&cell.Source.IsChildOf(transform))continue;
             Debug.Log("[Estate] Window blocked by "+hit.name);return false;
         }
         if(!System.Array.Exists(Physics2D.RaycastAll(center,Vector2.down,size.y*.5f+.12f),h=>!h.collider.isTrigger&&!h.rigidbody))return false;

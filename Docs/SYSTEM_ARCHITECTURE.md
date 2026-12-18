@@ -23,7 +23,7 @@
 | `IInteractable` | InteractionName、InteractionAction、InteractionPosition、InteractionRange、IsInteractionEligible、TryInteract() | Register / Unregister 维护候选，管理器筛选后调用。F、G 另由 Lighter 读取，晾衣绳用触发器接入 |
 | `EstateMover.Enter`、`Release` | active、Hidden、Riding、Available，负责暂停和恢复部分输入、重力及碰撞状态 | 楼梯有独立 GrayboxTraversal.OnStairs。退出、受伤、禁用时都要检查状态恢复 |
 | `EstateTransit.Call`、`Board`、`Tick`、`Exit` | 共享轿厢、停层、目标层与单个乘客 | EstateMover.FixedUpdate 推进轿厢，GuardPursuit 也能乘坐。改动玩家组件的启停可能同时影响敌人 |
-| `TerrainBlock.Hit(Impact, int)` | 按材料与 Blade、Shot、Blast 扣耐久。归零时停用 Shape 和显示，必要时调用 BuildingPanel.Breach | Revision 变化使支撑与边界缓存失效。互动物体被破坏后要同时检查交互是否还能恢复旧碰撞 |
+| `TerrainBlock.Cell.Hit(Impact, int)` | 按材料与 Blade、Shot、Blast 扣耐久。归零时停用 Shape 和显示，必要时调用 BuildingPanel.Breach | 支撑即时更新，Revision 变化使边界缓存失效。互动物体被破坏后要同时检查交互是否还能恢复旧碰撞 |
 | `EstateRoutes.Plan(Vector2, Vector2, Queue<Step>)` | 计算同层、楼梯、升降和下落步骤，返回是否能到达目标格 | 返回 false 也可能附带到最近可达格的路径。追击可以利用部分路径，增援选点要求完整可达 |
 | `EnemySpawner.Queue(int, float, Vector2?)` | 数量、等待秒数和可空位置快照。Trigger() 使用点位的 count、delay | 返回 true 只代表接单。安全检查与实例化在 Update 中完成。Waves 在一波首个实例出现时递增 |
 | `EscapeRun.Result` | 读取 GrayboxExit.Escaped、PlayerHealth 状态和 EnemyDetection.Captured，结算时暂停时间 | Restart 恢复时间并重载当前关卡。测试应检查实际结局字符串和出口状态 |
@@ -31,7 +31,7 @@
 ## 3. 三条容易混淆的信息通路
 
 1. **敌人听觉**　脚步、落地、互动、开火、破箱或爆炸 → NoiseSystem.Emit 系列 → 静态 NoiseEmitted → EnemyDetection.HandleNoise。有效半径按事件半径 × 非负听觉倍率 × 强度平方根计算。满足条件后由 EstateAlert.Heard 提示局部警戒，空闲追捕器向噪声位置移动。没有从房间连通图计算声传播。
-2. **玩家主动聆听**　EscapeRun.Listen 消耗专注，直接遍历在场守卫，按相对坐标生成 Echo。它不从 NoiseEmitted 过滤近期脚步。修改敌人听觉半径不会改变 Q 的范围。
+2. **玩家主动聆听**　EscapeRun.Listen 使用原有专注与冷却，RefreshPulses 在 3 秒内按玩家与活跃守卫的相对位置更新声纹。DrawPulses 在 HUD 重绘时以玩家为中心绘制方向、距离和脉动，近似同向时错开。半径 22 米独立于 AI 听觉及音效衰减距离，不要求守卫近期发出脚步声。
 3. **玩家可听音效**　EstateSounds.Play 播放合成的呼叫、回应、脚步或电梯提示，按距离和左右方向变化。PlayerWeapon 另用自身 AudioSource。播放音效与向敌人发布噪声是两个调用。
 
 ## 4. 追捕、出场与地形
@@ -52,3 +52,20 @@
 ## 6. 修改前的最小核对
 
 改平衡先查场景 EscapeRules 的序列化值，再查脚本默认值和旧场景分支。改关卡先对照 BuildingModule、EstatePoint、生成点的实际坐标与碰撞。改接口先查直接调用点和对应 [Play Mode 分组](DEVELOPMENT_LOG.md)。不要为定位单一问题读取所有历史场景或重跑生成工具。
+
+## 第一关环境受击与通行
+
+BuildingLayout 在运行时把楼板与墙按约一米切分。TerrainBlock.Build 按 16 × 6 米、图层、排序、方向和共享材质纹理合批，每区一份 Mesh。独立 BoxCollider2D 共用区域对象。使用 TerrainBlock.TryCell(collider, out cell) 定位命中单元，不能再用碰撞物的 transform.position 代替格心。Cell.Position 取碰撞偏移，Source 保留原模块关系，翻窗仅跳过本窗构件。受击写区域顶点色，破坏立即关碰撞。没有全图 Update。
+
+EscapeRules.For 提供材料默认值。PlayerAttack、EnemyBullet 的两种阵营和 ExplosionSystem 通过 Cell.Hit 处理命中，WoodCrate.Hit 沿用木箱的独立生命值、掉落和表现。TerrainBlock.OnBuildingDamage 为旧接口提供最近命中转接。前景实体截断子弹，后景传感器允许穿透，每发对同一传感器只生效一次。碎屑共用 64 粒子上限，六种程序音色分别限频并发出 NoiseSystem 事件。
+
+EstateDamage 在 EstateMover.Start 中按楼层和精灵名绑定现有家具、设施与最近的兼容交互点。地形与摆设的受击层分开。重命名精灵或更换楼层层级后要重新核对绑定。楼梯采用现有踏步宽度截断活动坡面，两侧保留局部通行，守卫不再使用断梯。轿厢或站门失效会停止整条梯线并释放乘员。EstateRoutes 按格维护支撑计数，地板移除时原位递减。Revision 变化清除边界缓存并触发追击路线重算。
+
+## PixelEstateLab 可玩入口（2026-12-17）
+
+仅适用于样楼。PixelPlayerSetup.Configure 在编辑态从 Level01_Playable 附加场景复制玩家层级，移除副本中的 BuildingLayout、EscapeRun、Lighter。只保存样楼。PixelEstateBuilder.Bake 也调用同一配置，旧截图与破坏测试在进入 Play 前选择 Destruction。
+
+- PixelEstateLab.Awake 绑定分区、准备首层左侧开口和前后景分层，建立 EstateSpace、GrayboxTraversal.Flight 和 EstateRoutes，激活玩家与 GrayboxExit，启用 GrayboxCamera 跟随。PlayerAttack.Start 创建原有 Sidearm，样楼下一帧发放弹药。InteractionManager 沿用场景加载钩子。F9 和 F2 通过 EscapeRun.Reload 重载当前场景，切换参数只消费一次。
+- World 是刚体轴心。Foot 使用实际 BoxCollider2D 偏移、缩放和高度，Standing 是反向换算并留物理接触余量。Grid 用 0.5 米单元向下取整，GridCenter 返回中心。建图时对楼板碰撞上表面去重排序，楼层从 0 编号，楼面依次为 2.5、8.5、14.5 米。破坏不会重排楼层。EstateMover 通过 DeckAt 同步站立层，梯上仍由 GrayboxTraversal 接管。
+- 样楼支撑按列和楼层记录，行走节点落在格线，半米孔可由两边支承。一米孔中线若净空足够可向下连边。横向边按角色体积扫过的矩形检测，忽略触发器和脚下楼板。Cell.removed 更新支撑或切断梯段，TerrainBlock.Revision 使障碍缓存失效。未传入 EstateSpace 的正式路网继续使用原坐标和门策略。
+- Playable 不读取测试点击。Destruction 不激活玩家、目标或跟随相机。隐藏点无 actor 时在可玩模式停用。敌人、载具、任务流程与正式地图没有接入样楼。

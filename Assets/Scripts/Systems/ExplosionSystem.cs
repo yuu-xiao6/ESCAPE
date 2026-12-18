@@ -127,7 +127,7 @@ public class ExplosionSystem : MonoBehaviour
                 if (hit == null)
                     continue;
 
-                if (profile.damage>0 && hit.TryGetComponent<TerrainBlock>(out var block) &&
+                if (profile.damage>0 && TerrainBlock.TryCell(hit,out var block) &&
                     block.Hit(TerrainBlock.Impact.Blast,profile.damage))blockHits++;
                 Rigidbody2D body = hit.attachedRigidbody;
 
@@ -210,7 +210,7 @@ public class ExplosionSystem : MonoBehaviour
             if (DamageRules.IsIndestructible(crate.gameObject))
                 continue;
 
-            crate.TakeDamage(profile.damage);
+            crate.Hit(TerrainBlock.Impact.Blast,profile.damage);
             damagedTargets++;
         }
 

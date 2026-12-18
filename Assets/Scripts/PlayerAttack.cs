@@ -137,15 +137,18 @@ public class PlayerAttack : MonoBehaviour
         foreach (WoodCrate crate in damagedCrates)
         {
             if (!DamageRules.IsIndestructible(crate.gameObject))
-                crate.TakeDamage(attackDamage);
+                crate.Hit(TerrainBlock.Impact.Blade,attackDamage);
         }
         if(EscapeRules.Current){
             var run=GetComponent<EscapeRun>();
             if(run&&!run.Knife)return;
             foreach(var h in Physics2D.RaycastAll(transform.position,aim,1+attackRange)){
-                if(h.collider.isTrigger||h.transform==transform||h.transform.IsChildOf(transform))continue;
-                if(h.collider.TryGetComponent<TerrainBlock>(out var tile))
+                if((h.collider.isTrigger&&!h.collider.GetComponent<TerrainBlock>())||h.transform==transform||h.transform.IsChildOf(transform))continue;
+                if(TerrainBlock.TryCell(h.collider,out var tile))
+                    {
                     tile.Hit(TerrainBlock.Impact.Blade,attackDamage);
+                    if(!tile.Broken)tile.push?.Invoke(aim);
+                }
                 break;
             }
         }

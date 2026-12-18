@@ -69,6 +69,7 @@ public class EnemyBullet : MonoBehaviour
         for(int i=0;i<n&&!hasHit;i++)OnTriggerEnter2D(buffer[i].collider);
     }
 
+    System.Collections.Generic.HashSet<Collider2D> background;
     void OnTriggerEnter2D(Collider2D other)
     {
         if (hasHit)
@@ -81,8 +82,13 @@ public class EnemyBullet : MonoBehaviour
             return;
 
         if(EscapeRules.Current && other is EdgeCollider2D && other.name=="Active stair collision")return;
-        if(other.TryGetComponent<TerrainBlock>(out var block)){
+        if(TerrainBlock.TryCell(other,out var block)){
             if(block.Broken)return;
+            if(other.isTrigger){
+                if(background==null)background=new System.Collections.Generic.HashSet<Collider2D>();
+                if(background.Add(other))block.Hit(TerrainBlock.Impact.Shot,damage);
+                return;
+            }
             hasHit=true;
             block.Hit(TerrainBlock.Impact.Shot,damage);
             Destroy(gameObject);
@@ -117,7 +123,7 @@ public class EnemyBullet : MonoBehaviour
         if (crate != null &&
             !DamageRules.IsIndestructible(crate.gameObject))
         {
-            crate.TakeDamage(damage);
+            crate.Hit(TerrainBlock.Impact.Shot,damage);
         }
 
         // ÃüÖÐÖ÷½Ç

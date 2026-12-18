@@ -16,6 +16,19 @@ public sealed class EscapeRules : MonoBehaviour
     public Resistance wood=new Resistance(4,2,3,4);
     public Resistance brick=new Resistance(8,1,3,4);
     public Resistance concrete=new Resistance(12,0,3,4);
+    public Resistance metal=new Resistance(15,1,2,5);
+    public Resistance glass=new Resistance(2,2,4,6);
+    public Resistance furniture=new Resistance(5,2,2,5);
+    public Resistance For(TerrainBlock.MaterialKind kind){
+        switch(kind){
+            case TerrainBlock.MaterialKind.Wood:return wood;
+            case TerrainBlock.MaterialKind.Brick:return brick;
+            case TerrainBlock.MaterialKind.Concrete:return concrete;
+            case TerrainBlock.MaterialKind.Metal:return metal;
+            case TerrainBlock.MaterialKind.Glass:return glass;
+            default:return furniture;
+        }
+    }
     [Header("Guards")]
     [Min(1)] public float sight=19, range=16;
     [Range(45,179)] public float cone=148;

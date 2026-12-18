@@ -29,7 +29,7 @@
 
 | 现象 | 优先检查 | 对应自动化分组 |
 |---|---|---|
-| 打穿地板仍被挡住 | BuildingLayout 的场景分支 → TerrainBlock.Shape → GrayboxTraversal.Flight.Ignore | lab、terrain |
+| 打穿地板仍被挡住 | BuildingLayout 的场景分支 → TerrainBlock.Cell.Shape → GrayboxTraversal.Flight.Ignore | lab、terrain |
 | 敌人没有跟着改道 | TerrainBlock.Revision → EstateRoutes.Plan → GuardPursuit.FixedUpdate | ai |
 | 同一地点能听见但没被发现 | 分别查 NoiseSystem、EnemyDetection、EscapeRun.Listen 和 EstateSounds | ai、alarm |
 | 不出兵或出兵晚 | EscapeRules.template、guards → EnemySpawner.Safe → EstateAlert.Tick | spawn、alarm |
@@ -49,3 +49,23 @@
 | 第一关测试 | `EscapeChecks.cs`†、`EscapeLevelChecks.cs`†、`SpawnChecks.cs`†、`AlarmChecks.cs`†、`LiftChecks.cs`†、`CompatibilityChecks.cs`†、`ContinuousChecks.cs`† | 同一个 partial 类 EscapeChecks，批处理入口及各组场景检查 |
 
 [项目与资源入口](PROJECT_OVERVIEW.md) · [玩法与设计](GAME_DESIGN.md) · [开发记录与测试](DEVELOPMENT_LOG.md) · [问题与优先级](TODO.md)
+
+## 2026-12-16　环境破坏回归
+
+模块 05 新增 EstateDamage.cs。TerrainBlock.Cell 通过 IEnvironmentDamage 接收刀、子弹、爆炸，WoodCrate 保留旧接口。功能失效见模块 04、06 和 12。先跑 lab，再跑 damage、terrain、ai、lift、compat。自动化实现位于 Assets/Editor/EstateDamageChecks.cs。模块表的 † 仅描述早期基线。
+
+
+## 2026-12-16　独立像素样楼
+
+参见[样楼验收说明](PIXEL_ESTATE_LAB.md)。当前样楼为 645 个半米建筑格与 39 件整体物件，早期的 1,083 格数据已经过时。[PixelEstateLab 整合检查](PIXEL_ESTATE_AUDIT.md) 包含功能分级及性能测量。正式三栋楼未迁移。
+
+### PixelEstateLab 玩家接入 · 2026-12-17
+
+| 需求 | 入口 |
+|---|---|
+| 独立入口、出生、临时目标、F9 重试、F2 测试模式 | Assets/Scenes/PixelEstateLab.unity、PixelEstateLab.cs、GrayboxExit、EscapeRun.Reload |
+| 玩家、楼梯与相机 | PlayerController、PlayerAttack、GrayboxTraversal、EstateMover、GrayboxCamera.FollowLab |
+| 楼面、坐标、支撑与通路 | EstateSpace.cs、EstateRoutes.cs、TerrainBlock.Cell.removed |
+| 编辑态配置与 Play Mode 回归 | Assets/Editor/PixelPlayerSetup.cs、PixelEstateBuilder.cs、PixelPlayChecks.cs |
+
+样楼默认打开 Playable。操作方法和测试边界见[样楼验收说明](PIXEL_ESTATE_LAB.md)。此前的[整合检查](PIXEL_ESTATE_AUDIT.md)作为接入前基线保留。

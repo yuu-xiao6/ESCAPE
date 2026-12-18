@@ -12,7 +12,7 @@ public class EstatePoint : MonoBehaviour,IInteractable {
     public string InteractionAction=>kind==Kind.Lift&&car!=null?(car.Moving?"运行中":car.Floor!=floor?"召梯":floor==8?"S+E 下行":floor==1?"上行":"上行 / S+E 下行"):kind==Kind.Hide?(actor.active==this?"离开":"躲藏"):(floor==8?"按住 S 下行":floor==1?"上行":"上行 / 按住 S 下行");
     public Vector2 InteractionPosition=>transform.position;
     public float InteractionRange=>1.25f;
-    public bool IsInteractionEligible=>actor && (kind!=Kind.Lift || car!=null && !car.Moving && (car.Floor!=floor || car.Inside(this,actor.GetComponent<Collider2D>()))) && (actor.Available||actor.active==this&&actor.Hidden);
+    public bool IsInteractionEligible=>isActiveAndEnabled&&actor && (kind!=Kind.Lift || car!=null && !car.Moving && (car.Floor!=floor || car.Inside(this,actor.GetComponent<Collider2D>()))) && (actor.Available||actor.active==this&&actor.Hidden);
     void OnEnable(){if(kind!=Kind.Line)InteractionManager.Register(this);}
     void OnDisable(){InteractionManager.Unregister(this);if(actor&&actor.active==this)actor.Release();}
     public bool TryInteract(){

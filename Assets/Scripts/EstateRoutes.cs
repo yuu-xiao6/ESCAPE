@@ -1,7 +1,7 @@
 using UnityEngine;
 using System.Collections.Generic;
 
-// Nodes are the centres of supported one-metre cells in the playable estate.
+// Legacy estates keep metre keys. Pixel nodes use (grid line, deck index).
 // Only stairs are bidirectional between floors. A breach permits a downward edge.
 public sealed class EstateRoutes
 {
@@ -18,29 +18,41 @@ public sealed class EstateRoutes
     readonly Dictionary<Vector2Int,float> cost=new Dictionary<Vector2Int,float>();
     readonly Dictionary<Vector2Int,Vector2Int> parent=new Dictionary<Vector2Int,Vector2Int>();
     readonly SortedSet<(float,int,int)> queue=new SortedSet<(float,int,int)>();
-    readonly List<TerrainBlock> tiles;
+    readonly Dictionary<Vector2Int,int> supports=new Dictionary<Vector2Int,int>();
+    public EstateSpace Space {get;}
     int revision=-1;
-    public EstateRoutes(List<TerrainBlock> blocks,GrayboxTraversal.Flight[] flights){
-        tiles=blocks;
+    public EstateRoutes(List<TerrainBlock.Cell> blocks,GrayboxTraversal.Flight[] flights,EstateSpace space=null){
+        Space=space;
+        foreach(var tile in blocks){
+            if(!tile.Deck||tile.Broken||(Space!=null&&!tile.Shape.enabled))continue;
+            var key=SupportKey(tile.Position);
+            supports.TryGetValue(key,out int count);
+            supports[key]=count+1;floor.Add(key);
+            tile.removed+=()=>{if(--supports[key]==0)floor.Remove(key);};
+        }
         foreach(var p in Object.FindObjectsOfType<EstatePoint>())
             if(p.kind==EstatePoint.Kind.Lift)lifts[Cell(p.transform.position)]=p;
         foreach(var f in flights){
             landings[Cell(f.top)]=f;landings[Cell(f.bottom)]=f;
         }
     }
-    static Vector2Int Cell(Vector2 p)=>new Vector2Int(Mathf.FloorToInt(p.x),Mathf.RoundToInt(p.y/6)*6);
-    static Vector2 Center(Vector2Int p)=>new Vector2(p.x+.5f,p.y+.77f);
+    Vector2Int SupportKey(Vector2 p)=>Space==null?Cell(p):
+        new Vector2Int(Space.Grid(p).x,Space.FloorIndex(p.y));
+    bool HasFooting(Vector2Int node)=>floor.Contains(node)||(Space!=null&&floor.Contains(node+Vector2Int.left));
+    Vector2Int Cell(Vector2 p)=>Space!=null?Space.Node(p):new Vector2Int(Mathf.FloorToInt(p.x),Mathf.RoundToInt(p.y/6)*6);
+    Vector2 Center(Vector2Int p)=>Space!=null?Space.Standing(p.x*Space.Pitch,p.y):new Vector2(p.x+.5f,p.y+.77f);
     void Refresh(){
         if(revision==TerrainBlock.Revision)return;
         revision=TerrainBlock.Revision;
-        floor.Clear();barriers.Clear();
-        foreach(var b in tiles)if(b.Deck&&!b.Broken)floor.Add(Cell(b.transform.position));
+        barriers.Clear();
     }
     public bool Supported(Vector2 p){
-        Refresh();return floor.Contains(Cell(p));
+        Refresh();return floor.Contains(SupportKey(p));
     }
     bool Blocked(Vector2Int edge){
         if(barriers.TryGetValue(edge,out bool blocked))return blocked;
+        if(Space!=null)
+            return barriers[edge]=!Space.Clear((edge.x-1)*Space.Pitch,edge.x*Space.Pitch,edge.y);
         foreach(var c in Physics2D.OverlapBoxAll(new Vector2(edge.x,edge.y+.77f),new Vector2(.35f,1.44f),0)){
             if(c.isTrigger||c.attachedRigidbody)continue;
             var panel=c.GetComponentInParent<BuildingPanel>();
@@ -50,15 +62,24 @@ public sealed class EstateRoutes
         return barriers[edge]=blocked;
     }
     void Visit(Vector2Int from,Vector2Int next,float distance){
-        if(!floor.Contains(next))return;
+        if(!HasFooting(next))return;
         float score=cost[from]+distance;
         if(cost.TryGetValue(next,out float old)&&old<=score)return;
         parent[next]=from;cost[next]=score;queue.Add((score,next.x,next.y));
     }
     public bool Plan(Vector2 from,Vector2 target,Queue<Step> result){
         Refresh();result.Clear();cost.Clear();parent.Clear();queue.Clear();
-        var start=Cell(from);var goal=Cell(target);
-        if(!floor.Contains(start))return false;
+        var start=Cell(Space?.Foot(from)??from);
+        var goal=Cell(Space?.Foot(target)??target);
+        if(!HasFooting(start))return false;
+        if(Space!=null){
+            float end=Space.Foot(target).x;
+            float last=goal.x*Space.Pitch;
+            if(!Space.Clear(Mathf.Min(end,last),Mathf.Max(end,last),goal.y))return false;
+            float x=Space.Foot(from).x;
+            float node=start.x*Space.Pitch;
+            if(!Space.Clear(Mathf.Min(x,node),Mathf.Max(x,node),start.y))return false;
+        }
         cost[start]=0;queue.Add((0,start.x,start.y));
         var best=start;
         while(queue.Count>0){
@@ -73,17 +94,22 @@ public sealed class EstateRoutes
                 float penalty=(6+wait)*rules.pursuitSpeed/rules.liftSpeed;
                 foreach(int y in new[]{-6,6}){
                     var dest=u+Vector2Int.up*y;
-                    if(lifts.ContainsKey(dest))Visit(u,dest,penalty);
+                    if(lifts.TryGetValue(dest,out var landing)&&landing.enabled)Visit(u,dest,penalty);
                 }
             }
-            if(landings.TryGetValue(u,out var flight)){
+            if(landings.TryGetValue(u,out var flight)&&flight.Usable){
                 var v=u==Cell(flight.top)?Cell(flight.bottom):Cell(flight.top);
-                Visit(u,v,Vector2.Distance(flight.top,flight.bottom));
+                if(Space==null||Space.Clear(v.x*Space.Pitch,v.x*Space.Pitch,v.y))
+                    Visit(u,v,Vector2.Distance(flight.top,flight.bottom));
             }
             for(int dir=-1;dir<=1;dir+=2){
                 var v=u+Vector2Int.right*dir;
                 if(Blocked(dir>0?v:u))continue;
-                if(floor.Contains(v))Visit(u,v,1);
+                if(HasFooting(v))Visit(u,v,Space?.Pitch??1);
+                else if(Space!=null){
+                    float x=v.x*Space.Pitch;
+                    if(u.y>0&&Space.Clear(x,x,u.y-1,u.y))Visit(u,v+Vector2Int.down,Space.DeckHeight(u.y)-Space.DeckHeight(u.y-1));
+                }
                 else if(u.y>6){
                     v.y-=6;
                     Visit(u,v,5);

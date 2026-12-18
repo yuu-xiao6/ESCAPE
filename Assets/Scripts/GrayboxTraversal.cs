@@ -7,6 +7,28 @@ public class GrayboxTraversal : MonoBehaviour, IInteractable
 {
     [System.Serializable] public class Flight {
         public string label;
+        // Missing intervals are measured in horizontal metres from the lower landing.
+        readonly System.Collections.Generic.List<Vector2> gaps=new System.Collections.Generic.List<Vector2>();
+        public void Cut(Bounds bounds){
+            float center=(bounds.center.x-bottom.x)*Mathf.Sign(top.x-bottom.x);
+            gaps.Add(new Vector2(center-bounds.extents.x,center+bounds.extents.x));
+        }
+        public bool Span(float along,out float left,out float right){
+            left=0;right=Mathf.Abs(top.x-bottom.x);
+            foreach(var gap in gaps){
+                if(gap.y<=along)left=Mathf.Max(left,gap.y);
+                else if(gap.x>=along)right=Mathf.Min(right,gap.x);
+                else return false;
+            }
+            return right-left>.01f&&along>=left-.001f&&along<=right+.001f;
+        }
+        public bool Usable=>gaps.Count==0&&Supported;
+        public bool Supported {
+            get {
+                var rules=EscapeRules.Current;
+                return !rules||rules.routes==null||rules.routes.Supported(bottom)&&rules.routes.Supported(top);
+            }
+        }
         public Vector2 bottom, top;
         public Collider2D upperDeck;
         [System.NonSerialized] public Collider2D[] upperTiles;
@@ -25,7 +47,8 @@ public class GrayboxTraversal : MonoBehaviour, IInteractable
     public float FloorY {get;private set;} = 6;
     public string Hint => OnStairs ? "A / D   LEFT / RIGHT     S   DOWN     W / SPACE   JUMP" : "";
     public string InteractionName => "";
-    public string InteractionAction => OnStairs ? "退出楼梯" : "使用楼梯";
+    public string InteractionAction => OnStairs ? "退出楼梯" :
+        Entrance(out bool top,out _) != null ? (top ? "下楼梯" : "上楼梯") : "使用楼梯";
     public float InteractionRange => 1.65f;
     public Vector2 InteractionPosition => OnStairs ? body.position : Entrance(out _,out var pos)!=null ? pos : body.position;
     public bool IsInteractionEligible => health && !health.IsDown && !health.IsDead &&
@@ -63,8 +86,10 @@ public class GrayboxTraversal : MonoBehaviour, IInteractable
     Flight Entrance(out bool top,out Vector2 point){
         top=false;point=default;
         foreach(var f in flights){
+            if(!f.Supported)continue;
             top=Mathf.Abs(FloorY-f.top.y)<.1f;
             point=top?f.top:f.bottom;
+            if(!f.Span(top?Mathf.Abs(f.top.x-f.bottom.x)-.01f:.01f,out _,out _))continue;
             if(Mathf.Abs(body.position.x-point.x)<.92f &&
                Mathf.Abs(shape.bounds.min.y-point.y)<.09f && Mathf.Abs(body.velocity.y)<.2f)return f;
         }
@@ -92,6 +117,7 @@ public class GrayboxTraversal : MonoBehaviour, IInteractable
     }
     void Update(){
         if(!OnStairs)return;
+        if(!lane.Supported){Leave();return;}
         ReadKeys(Input.GetKey(KeyCode.D),
             Input.GetKey(KeyCode.S),Input.GetKey(KeyCode.A),PlayerController.JumpPressed);
     }
@@ -100,6 +126,19 @@ public class GrayboxTraversal : MonoBehaviour, IInteractable
         int horizontal=(d?1:0)-(a?1:0);
         input=s ? -1 : horizontal*(int)side;
         if(jump&&!jumping&&(aligning||Grounded()))requested=true;
+    }
+    int surfaceRevision=-1;
+    float begin,endOfSpan;
+    bool RefreshSurface(){
+        if(!lane.Span(Mathf.Clamp(Along,.01f,length-.01f),out begin,out endOfSpan))return false;
+        var a=Vector2.Lerp(lane.bottom,lane.top,begin/length);
+        var b=Vector2.Lerp(lane.bottom,lane.top,endOfSpan/length);
+        var tail=Vector2.right*side*5;
+        bool low=begin<.001f,high=endOfSpan>length-.001f;
+        surface.points=low?(high?new[]{a-tail,a,b,b+tail}:new[]{a-tail,a,b}):
+            (high?new[]{a,b,b+tail}:new[]{a,b});
+        surfaceRevision=TerrainBlock.Revision;
+        return true;
     }
     void FixedUpdate(){
         if(!OnStairs)return;
@@ -110,8 +149,7 @@ public class GrayboxTraversal : MonoBehaviour, IInteractable
                 return;
             }
             aligning=false;
-            var tail=Vector2.right*side*5;
-            surface.points=new[]{lane.bottom-tail,lane.bottom,lane.top,lane.top+tail};
+            if(!RefreshSurface()){Leave();return;}
             surface.enabled=true;
             if(EscapeRules.Current)foreach(var g in EscapeRules.Current.guards)if(g)ExcludeGuard(g.GetComponent<Collider2D>());
             lane.Ignore(shape,true);
@@ -119,6 +157,10 @@ public class GrayboxTraversal : MonoBehaviour, IInteractable
             return;
         }
         float u=Along;
+        if((begin>.001f&&u<begin)||(endOfSpan<length-.001f&&u>endOfSpan)||
+            (surfaceRevision!=TerrainBlock.Revision&&!RefreshSurface())){
+            Leave();return;
+        }
         FloorY=Mathf.Lerp(lane.bottom.y,lane.top.y,u/length);
         bool ground=Grounded() && (!jumping || body.velocity.y<=speed*.6f+.2f);
         if(ground&&jumping){

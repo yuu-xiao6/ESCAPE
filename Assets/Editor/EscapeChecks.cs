@@ -18,7 +18,7 @@ public static partial class EscapeChecks
         string stage=args[System.Array.IndexOf(args,"-escapeStage")+1];
         if(stage=="suite"){
             stage="lab";
-            SessionState.SetString("escape-rest","terrain,ai,spawn,alarm,lift,compat,flank");
+            SessionState.SetString("escape-rest","damage,terrain,ai,spawn,alarm,lift,compat,flank");
         }
         EditorSceneManager.OpenScene(stage=="lab"?Lab:Level);
         SessionState.SetString("escape-check",stage);
@@ -66,13 +66,13 @@ public static partial class EscapeChecks
         Debug.Log("[CHECK] "+label);
     }
     static IEnumerator LabTest(){
-        var blocks=O.FindObjectsOfType<TerrainBlock>();
+        var blocks=O.FindObjectsOfType<TerrainBlock>().SelectMany(b=>b.Cells).ToArray();
         Check(blocks.Length==23,"deduplicated cells "+blocks.Length);
-        var floor=blocks.First(t=>t.Deck&&t.transform.position.x==.5f);
+        var floor=blocks.First(t=>t.Deck&&t.Position.x==.5f);
         Check(!floor.Hit(TerrainBlock.Impact.Blade,2)&&!floor.Damaged,"concrete");
         var wood=blocks.First(t=>t.Material==TerrainBlock.MaterialKind.Wood);
         Check(wood.Hit(TerrainBlock.Impact.Blade,1)&&wood.Damaged,"wood");
-        var wall=blocks.First(t=>!t.Deck&&t.transform.position.y<1);
+        var wall=blocks.First(t=>!t.Deck&&t.Position.y<1);
         var bullet=O.Instantiate(AssetDatabase.LoadAssetAtPath<EnemyBullet>("Assets/Prefabs/EnemyBullet.prefab"),new Vector3(0,.5f),Quaternion.identity);
         bullet.bulletSpeed=170;
         bullet.InitializePlayer(Vector2.right,null,1);
@@ -81,7 +81,7 @@ public static partial class EscapeChecks
         var gas=new GameObject("Lab gas").AddComponent<GasRoom>();
         gas.transform.position=new Vector3(2,1);gas.gasLevel=100;
         Check(gas.TryIgnite()&&wall.Broken&&floor.Broken&&!floor.Shape.enabled,"gas blast");
-        Check(!Physics2D.OverlapPoint(floor.transform.position)&&blocks.Count(t=>t.Broken)>3,"open hole");
+        Check(!Physics2D.OverlapPoint(floor.Position)&&blocks.Count(t=>t.Broken)>3,"open hole");
         Check(!wood.Broken,"outside radius");
         var ball=new GameObject("Fall probe").AddComponent<Rigidbody2D>();
         ball.position=Vector2.up;ball.gameObject.AddComponent<CircleCollider2D>();

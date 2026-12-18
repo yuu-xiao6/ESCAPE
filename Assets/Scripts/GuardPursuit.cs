@@ -71,6 +71,10 @@ public sealed class GuardPursuit : MonoBehaviour
             return;
         }
         if(flight!=null){
+            if(!flight.Usable){
+                flight.Ignore(shape,false);flight=null;body.gravityScale=gravity;
+                revision=-1;route.Clear();return;
+            }
             if(Time.time>transitDeadline){
                 Debug.Log("[Pursuit] Stair obstructed, released to gravity");
                 Search();return;
