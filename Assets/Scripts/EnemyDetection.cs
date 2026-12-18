@@ -4,22 +4,23 @@ using System.Collections.Generic;
 
 public class EnemyDetection : MonoBehaviour
 {
-    [Header("Ä¿±êÉèÖÃ")]
+    [Header("Ä¿ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½")]
     public Transform player;
     public GameObject bulletPrefab;
     public Transform firePoint;
     public GameObject capturedPanel;
+    public event System.Action<float> RangedAttackStarted;
 
-    [Header("Õ½¶·ÉèÖÃ")]
+    [Header("Õ½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½")]
     public float detectionRange = 5f;
     public float aimTime = 0.8f;
     public float fireCooldown = 1.5f;
 
-    [Header("×¥²¶ÉèÖÃ")]
+    [Header("×¥ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½")]
     public float captureSpeed = 2f;
     public float captureDistance = 1f;
 
-    [Header("ÑºËÍÉèÖÃ")]
+    [Header("Ñºï¿½ï¿½ï¿½ï¿½ï¿½ï¿½")]
     public float carrySpeed = 1.5f;
     public float carryDuration = 3f;
 
@@ -135,12 +136,12 @@ public class EnemyDetection : MonoBehaviour
         if(initialReport.HasValue)Assist(initialReport.Value);
         if (rb == null)
         {
-            Debug.LogError("µÐÈËÈ±ÉÙ Rigidbody2D£¡");
+            Debug.LogError("ï¿½ï¿½ï¿½ï¿½È±ï¿½ï¿½ Rigidbody2Dï¿½ï¿½");
         }
 
         if (playerHealth == null)
         {
-            Debug.LogError("Ã»ÓÐÕÒµ½Ö÷½ÇµÄ PlayerHealth£¡");
+            Debug.LogError("Ã»ï¿½ï¿½ï¿½Òµï¿½ï¿½ï¿½ï¿½Çµï¿½ PlayerHealthï¿½ï¿½");
         }
     }
 
@@ -150,7 +151,7 @@ public class EnemyDetection : MonoBehaviour
         if (player == null || playerHealth == null || rb == null)
             return;
 
-        // Ö÷½ÇËÀÍö
+        // ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½
         if (playerHealth.IsDead)
         {
             if(pursuit)pursuit.Cancel();
@@ -160,7 +161,7 @@ public class EnemyDetection : MonoBehaviour
             return;
         }
 
-        // Ö÷½Çµ¹µØ£¬¿ªÊ¼×¥²¶
+        // ï¿½ï¿½ï¿½Çµï¿½ï¿½Ø£ï¿½ï¿½ï¿½Ê¼×¥ï¿½ï¿½
         if (isCarrying || captureComplete)
         {
             HandleCapture();
@@ -218,7 +219,7 @@ public class EnemyDetection : MonoBehaviour
 
                 nextFireTime = Time.time + aimTime;
 
-                Debug.Log("µÐÈË·¢ÏÖÖ÷½Ç£¡");
+                Debug.Log("ï¿½ï¿½ï¿½Ë·ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½Ç£ï¿½");
             }
 
             if(pursuit){
@@ -252,7 +253,7 @@ public class EnemyDetection : MonoBehaviour
         }
     }
 
-    // ×¥²¶ÓëÑºËÍ
+    // ×¥ï¿½ï¿½ï¿½ï¿½Ñºï¿½ï¿½
     private void HandleDownedPlayer()
     {
         bool nearby = Vector2.Distance(transform.position, player.position) <= detectionRange;
@@ -422,7 +423,7 @@ public class EnemyDetection : MonoBehaviour
     void HandleCapture()
     {
         if (patrol != null) patrol.enabled = false;
-        // µÚÒ»´Î½øÈë×¥²¶×´Ì¬
+        // ï¿½ï¿½Ò»ï¿½Î½ï¿½ï¿½ï¿½×¥ï¿½ï¿½×´Ì¬
         if (!captureStarted)
         {
             captureStarted = true;
@@ -431,7 +432,7 @@ public class EnemyDetection : MonoBehaviour
             if (patrol != null)
                 patrol.enabled = false;
 
-            // Çå³ý³¡¾°ÖÐµÄµÐÈË×Óµ¯
+            // ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ÐµÄµï¿½ï¿½ï¿½ï¿½Óµï¿½
             int removed = 0, preserved = 0;
             foreach (EnemyBullet bullet in FindObjectsOfType<EnemyBullet>())
             {
@@ -445,7 +446,7 @@ public class EnemyDetection : MonoBehaviour
             }
             Debug.Log($"[EnemyAI] Capture started: cleared enemy shots={removed}, kept player shots={preserved}.");
 
-            Debug.Log("Ö÷½Çµ¹µØ£¬µÐÈË¿ªÊ¼×¥²¶£¡");
+            Debug.Log("ï¿½ï¿½ï¿½Çµï¿½ï¿½Ø£ï¿½ï¿½ï¿½ï¿½Ë¿ï¿½Ê¼×¥ï¿½ï¿½ï¿½ï¿½");
         }
 
         if (!isCarrying && !captureComplete &&
@@ -455,7 +456,7 @@ public class EnemyDetection : MonoBehaviour
             return;
         }
 
-        // ÒÑ¾­×¥×¡Ö÷½Ç£¬¿ªÊ¼ÑºËÍ
+        // ï¿½Ñ¾ï¿½×¥×¡ï¿½ï¿½ï¿½Ç£ï¿½ï¿½ï¿½Ê¼Ñºï¿½ï¿½
         if (isCarrying)
         {
             rb.velocity = new Vector2(
@@ -470,33 +471,33 @@ public class EnemyDetection : MonoBehaviour
 
             if (carryTimer >= carryDuration)
             {
-                // Í£Ö¹µÐÈËÒÆ¶¯
+                // Í£Ö¹ï¿½ï¿½ï¿½ï¿½ï¿½Æ¶ï¿½
                 StopEnemy();
 
-                // ½áÊøÑºËÍ×´Ì¬
+                // ï¿½ï¿½ï¿½ï¿½Ñºï¿½ï¿½×´Ì¬
                 isCarrying = false;
 
-                // ÏÔÊ¾±»²¶½á¾ÖÃæ°å
+                // ï¿½ï¿½Ê¾ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½
                 if (capturedPanel != null)
                 {
                     capturedPanel.SetActive(true);
                 }
 
-                Debug.Log("Ö÷½ÇÒÑ±»´ø×ß£¬±»²¶½á¾ÖÏÔÊ¾£¡");
+                Debug.Log("ï¿½ï¿½ï¿½ï¿½ï¿½Ñ±ï¿½ï¿½ï¿½ï¿½ß£ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½Ê¾ï¿½ï¿½");
             }
 
             return;
         }
 
-        // ÒÑ¾­Íê³É×¥²¶
+        // ï¿½Ñ¾ï¿½ï¿½ï¿½ï¿½×¥ï¿½ï¿½
         if (captureComplete)
             return;
 
-        // ¼ÆËãµÐÈËÓëÖ÷½ÇµÄ¾àÀë
+        // ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ÇµÄ¾ï¿½ï¿½ï¿½
         float distanceX =
             player.position.x - transform.position.x;
 
-        // µ½´ïÖ÷½ÇÉí±ß
+        // ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½
         if (Mathf.Abs(distanceX) <= captureDistance)
         {
             rb.velocity = new Vector2(
@@ -507,19 +508,19 @@ public class EnemyDetection : MonoBehaviour
             captureComplete = true;
             RestoreRescueCollisionIgnores();
 
-            // ±£´æÖ÷½ÇÏà¶ÔµÐÈËµÄÎ»ÖÃ
+            // ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½Ôµï¿½ï¿½Ëµï¿½Î»ï¿½ï¿½
             carryOffset =
                 player.position - transform.position;
 
             isCarrying = true;
             carryTimer = 0f;
 
-            Debug.Log("µÐÈË×¥×¡Ö÷½Ç£¬¿ªÊ¼ÑºËÍ£¡");
+            Debug.Log("ï¿½ï¿½ï¿½ï¿½×¥×¡ï¿½ï¿½ï¿½Ç£ï¿½ï¿½ï¿½Ê¼Ñºï¿½Í£ï¿½");
 
             return;
         }
 
-        // ÏòÖ÷½ÇÒÆ¶¯
+        // ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½Æ¶ï¿½
         float direction = Mathf.Sign(distanceX);
 
         rb.velocity = new Vector2(
@@ -663,7 +664,7 @@ public class EnemyDetection : MonoBehaviour
         return true;
     }
 
-    // Í£Ö¹µÐÈË
+    // Í£Ö¹ï¿½ï¿½ï¿½ï¿½
     void StopEnemy()
     {
         if (patrol != null)
@@ -675,7 +676,7 @@ public class EnemyDetection : MonoBehaviour
         );
     }
 
-    // ·¢Éä×Óµ¯
+    // ï¿½ï¿½ï¿½ï¿½ï¿½Óµï¿½
     void Shoot()
     {
         if (bulletPrefab == null || firePoint == null)
@@ -703,8 +704,10 @@ public class EnemyDetection : MonoBehaviour
             float error=rules.spread+rules.rangeSpread*Mathf.Clamp01(distance/rules.range)+
                 (playerRb?rules.movingSpread*Mathf.Clamp01(playerRb.velocity.magnitude/6):0)+
                 (rb.velocity.sqrMagnitude>1?rules.walkingSpread:0);
-            direction=Quaternion.Euler(0,0,Random.Range(-error,error))*direction;
+            direction=Quaternion.Euler(0,0,UnityEngine.Random.Range(-error,error))*direction;
         }
+        RangedAttackStarted?.Invoke(facing);
+
         GameObject bullet = Instantiate(
             bulletPrefab,
             firePoint.position,
@@ -719,6 +722,6 @@ public class EnemyDetection : MonoBehaviour
             bulletScript.Initialize(direction, transform);
         }
 
-        Debug.Log("µÐÈËÉä»÷£¡");
+        Debug.Log("ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½");
     }
 }

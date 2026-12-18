@@ -80255,6 +80255,7 @@ GameObject:
   - component: {fileID: 1858944235}
   - component: {fileID: 1858944236}
   - component: {fileID: 1858944237}
+  - component: {fileID: 1858944238}
   m_Layer: 8
   m_Name: Enemy
   m_TagString: Untagged
@@ -80303,8 +80304,8 @@ SpriteRenderer:
   m_SortingLayerID: 0
   m_SortingLayer: 0
   m_SortingOrder: 0
-  m_Sprite: {fileID: 7482667652216324306, guid: 311925a002f4447b3a28927169b83ea6, type: 3}
-  m_Color: {r: 0.9245283, g: 0.23985407, b: 0.23985407, a: 1}
+  m_Sprite: {fileID: 21300000, guid: 2f7f5a87610f4868bc4e490bd84d4232, type: 3}
+  m_Color: {r: 1, g: 1, b: 1, a: 1}
   m_FlipX: 0
   m_FlipY: 0
   m_DrawMode: 0
@@ -80475,7 +80476,35 @@ MonoBehaviour:
   investigateLastSeenPosition: 1
   crateAttackInterval: 0.65
   crateAttackReach: 0.35
---- !u!1 &1859070272
+--- !u!114 &1858944238
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 1858944230}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: a2170ee866254785b5582d221b9ac3b7, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: 
+  targetRenderer: {fileID: 1858944231}
+  walkFrames:
+  - {fileID: 21300000, guid: 2f7f5a87610f4868bc4e490bd84d4232, type: 3}
+  - {fileID: 21300000, guid: e186edfd40884ed190a9d6dffbbd135f, type: 3}
+  - {fileID: 21300000, guid: fcfe9668f39e4575ae87d4399a4cac18, type: 3}
+  - {fileID: 21300000, guid: cb97c86b8af34e64833e7ed1af1581d1, type: 3}
+  - {fileID: 21300000, guid: b53e9d07eb754af8bda2de4bfab065ff, type: 3}
+  - {fileID: 21300000, guid: 9a5a6c186cdb4821b5c31db0742563e9, type: 3}
+  fireFrames:
+  - {fileID: 21300000, guid: ddad207848a94ca8891fbfd8230a8511, type: 3}
+  - {fileID: 21300000, guid: 005df456b04e452d9de7c76087d93522, type: 3}
+  - {fileID: 21300000, guid: 201ce133946548cca0637a26c92472fd, type: 3}
+  - {fileID: 21300000, guid: 8b1a6f07930646e1a46cc8f7bc98f572, type: 3}
+  - {fileID: 21300000, guid: d3e602c3ddeb48c59148f67e12bac7e1, type: 3}
+  - {fileID: 21300000, guid: bdca60d782b341f99855ae2afaf0b568, type: 3}
+  walkFramesPerSecond: 7
+  fireFramesPerSecond: 11--- !u!1 &1859070272
 GameObject:
   m_ObjectHideFlags: 0
   m_CorrespondingSourceObject: {fileID: 0}
