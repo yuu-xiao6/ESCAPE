@@ -69,3 +69,5 @@
 | 编辑态配置与 Play Mode 回归 | Assets/Editor/PixelPlayerSetup.cs、PixelEstateBuilder.cs、PixelPlayChecks.cs |
 
 样楼默认打开 Playable。操作方法和测试边界见[样楼验收说明](PIXEL_ESTATE_LAB.md)。此前的[整合检查](PIXEL_ESTATE_AUDIT.md)作为接入前基线保留。
+
+模块 01 · Level01_Playable 的 Canvas/提示栏包含七条独立提示和结局遮罩，EscapeRun.PromptBars 绑定文本与显隐，位置由各栏 RectTransform 管理。
