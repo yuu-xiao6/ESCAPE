@@ -41,7 +41,23 @@ public class EnemyDetection : MonoBehaviour
     private Rigidbody2D rb;
     private PlayerHealth playerHealth;
 
+    [System.NonSerialized] public Vector2? initialReport;
     private bool isAlert;
+    public bool Tracking=>isAlert;
+    GuardPursuit pursuit;
+    EscapeRules rules;
+    EstateMover estate;
+    Rigidbody2D playerRb;
+    bool InCone(){
+        if(!rules||isAlert||!patrol)return true;
+        Vector2 d=player.position-transform.position;
+        if(estate&&estate.Hidden)return patrol.IsSearching||patrol.IsInvestigating;
+        return d.normalized.x*patrol.Facing>=Mathf.Cos(rules.cone*.5f*Mathf.Deg2Rad);
+    }
+    public void Assist(Vector2 snapshot){
+        if(!pursuit||isAlert||captureStarted||!isActiveAndEnabled)return;
+        pursuit.Seek(snapshot);
+    }
     [Header("Crate Attack")]
     [Min(0.05f)] public float crateAttackInterval = 0.65f;
     [Min(0f)] public float crateAttackReach = 0.35f;
@@ -72,6 +88,7 @@ public class EnemyDetection : MonoBehaviour
 
     private void OnEnable()
     {
+        if(EscapeRules.Current&&!EscapeRules.Current.guards.Contains(this)) EscapeRules.Current.guards.Add(this);
         if (noiseSubscribed)
             return;
 
@@ -81,6 +98,7 @@ public class EnemyDetection : MonoBehaviour
 
     private void OnDisable()
     {
+        if(EscapeRules.Current)EscapeRules.Current.guards.Remove(this);
         RestoreRescueCollisionIgnores();
 
         if (!noiseSubscribed)
@@ -96,6 +114,13 @@ public class EnemyDetection : MonoBehaviour
         {
             capturedPanel.SetActive(false);
         }
+        rules=EscapeRules.Current;
+        if(rules&&player){
+            estate=player.GetComponent<EstateMover>();playerRb=player.GetComponent<Rigidbody2D>();
+            detectionRange=rules.sight;aimTime=rules.aim;fireCooldown=rules.interval;
+            pursuit=GetComponent<GuardPursuit>();
+            if(!pursuit)pursuit=gameObject.AddComponent<GuardPursuit>();
+        }
         enemyBody = GetComponent<Collider2D>();
         if (player != null) playerBody = player.GetComponent<Collider2D>();
         patrol = GetComponent<EnemyPatrol>();
@@ -107,6 +132,7 @@ public class EnemyDetection : MonoBehaviour
                 player.GetComponent<PlayerHealth>();
         }
 
+        if(initialReport.HasValue)Assist(initialReport.Value);
         if (rb == null)
         {
             Debug.LogError("敌人缺少 Rigidbody2D！");
@@ -120,12 +146,14 @@ public class EnemyDetection : MonoBehaviour
 
     void Update()
     {
+        if(pursuit&&pursuit.InCabin)return;
         if (player == null || playerHealth == null || rb == null)
             return;
 
         // 主角死亡
         if (playerHealth.IsDead)
         {
+            if(pursuit)pursuit.Cancel();
             RestoreRescueCollisionIgnores();
             ClearTrackedSupportCrate();
             StopEnemy();
@@ -149,6 +177,11 @@ public class EnemyDetection : MonoBehaviour
 
         if (playerHealth.IsDown)
         {
+            if(pursuit){
+                if(pursuit.Traversing)return;
+                if(!isAlert&&!InCone()&&!captureStarted)return;
+                pursuit.Cancel();
+            }
             HandleDownedPlayer();
             return;
         }
@@ -164,12 +197,13 @@ public class EnemyDetection : MonoBehaviour
             player.position
         );
 
-        bool canSeePlayer = distance <= detectionRange &&
+        bool canSeePlayer = distance <= detectionRange && InCone() &&
             HasLineOfSightToPlayer();
 
         if (canSeePlayer)
         {
             lastSeenPosition = player.position;
+            if(rules)rules.alarm?.Confirm(this,lastSeenPosition);
             hasLastSeenPosition = true;
 
             if (!isAlert)
@@ -187,12 +221,12 @@ public class EnemyDetection : MonoBehaviour
                 Debug.Log("敌人发现主角！");
             }
 
-            rb.velocity = new Vector2(
-                0,
-                rb.velocity.y
-            );
+            if(pursuit){
+                patrol.Face(player.position.x-transform.position.x);
+                pursuit.Seek(lastSeenPosition);
+            }else rb.velocity=new Vector2(0,rb.velocity.y);
 
-            if (Time.time >= nextFireTime)
+            if (Time.time >= nextFireTime && (!rules||distance<=rules.range))
             {
                 Shoot();
                 nextFireTime = Time.time + fireCooldown;
@@ -202,6 +236,7 @@ public class EnemyDetection : MonoBehaviour
         {
             isAlert = false;
 
+            if(pursuit){pursuit.Seek(lastSeenPosition);return;}
             if (patrol != null)
             {
                 patrol.enabled = true;
@@ -504,7 +539,7 @@ public class EnemyDetection : MonoBehaviour
         if (playerHealth.IsDead)
             return;
 
-        if (isAlert || captureStarted || isCarrying)
+        if (isAlert || captureStarted || isCarrying || (rules && playerHealth.IsDown))
             return;
 
         if (noise.radius <= 0f || noise.strength <= 0f)
@@ -535,6 +570,11 @@ public class EnemyDetection : MonoBehaviour
             return;
 
         if (patrol.IsSearching) return;
+        if(pursuit){
+            rules.alarm?.Heard();
+            if(!pursuit.Active) pursuit.Seek(noise.position);
+            return;
+        }
 
         patrol.enabled = true;
         patrol.Investigate(
@@ -591,6 +631,7 @@ public class EnemyDetection : MonoBehaviour
             if (hit == null)
                 continue;
 
+            if (rules && hit is EdgeCollider2D && hit.name=="Active stair collision") continue;
             if (ignoreTriggersForLineOfSight && hit.isTrigger)
                 continue;
 
@@ -656,6 +697,14 @@ public class EnemyDetection : MonoBehaviour
         );
 
         Vector2 direction = (player.position - firePoint.position).normalized;
+        if(rules){
+            if(!HasLineOfSight(transform.position,firePoint.position)||!HasLineOfSight(firePoint.position,player.position))return;
+            float distance=Vector2.Distance(player.position,firePoint.position);
+            float error=rules.spread+rules.rangeSpread*Mathf.Clamp01(distance/rules.range)+
+                (playerRb?rules.movingSpread*Mathf.Clamp01(playerRb.velocity.magnitude/6):0)+
+                (rb.velocity.sqrMagnitude>1?rules.walkingSpread:0);
+            direction=Quaternion.Euler(0,0,Random.Range(-error,error))*direction;
+        }
         GameObject bullet = Instantiate(
             bulletPrefab,
             firePoint.position,

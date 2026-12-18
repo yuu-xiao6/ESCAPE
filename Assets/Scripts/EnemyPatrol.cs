@@ -46,6 +46,8 @@ public class EnemyPatrol : MonoBehaviour
 
     public bool IsInvestigating { get { return isInvestigating; } }
 
+    public int Facing=>direction;
+    public void Face(float dx){if(Mathf.Abs(dx)>.001f)direction=dx>0?1:-1;}
     void Start()
     {
         rb = GetComponent<Rigidbody2D>();
@@ -78,6 +80,10 @@ public class EnemyPatrol : MonoBehaviour
         }
 
         // ¼ì²éÑ²Âß±ß½ç
+        if (EscapeRules.Current && EscapeRules.Current.routesReady &&
+            !EscapeRules.Current.routes.Supported(rb.position+Vector2.right*direction*.55f)){
+            TurnAround();return;
+        }
         if (direction == 1 &&
             transform.position.x >= startX + patrolDistance)
         {

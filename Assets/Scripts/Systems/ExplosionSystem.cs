@@ -111,6 +111,7 @@ public class ExplosionSystem : MonoBehaviour
         HashSet<Explosive> explosives = new HashSet<Explosive>();
         HashSet<Rigidbody2D> bodies = new HashSet<Rigidbody2D>();
 
+        int blockHits=0;
         if (profile.radius > 0f)
         {
             Collider2D[] hits = Physics2D.OverlapCircleAll(
@@ -126,6 +127,8 @@ public class ExplosionSystem : MonoBehaviour
                 if (hit == null)
                     continue;
 
+                if (profile.damage>0 && TerrainBlock.TryCell(hit,out var block) &&
+                    block.Hit(TerrainBlock.Impact.Blast,profile.damage))blockHits++;
                 Rigidbody2D body = hit.attachedRigidbody;
 
                 if (body != null && !body.isKinematic)
@@ -172,7 +175,8 @@ public class ExplosionSystem : MonoBehaviour
         if (system == null || system.pushRigidbodies)
             ApplyImpulse(position, profile, bodies);
 
-        int damagedTargets = 0;
+        if(blockHits>0)Debug.Log("[Blocks] Blast at "+position+" hit "+blockHits);
+        int damagedTargets = blockHits;
 
         foreach (PlayerHealth player in players)
         {
@@ -206,7 +210,7 @@ public class ExplosionSystem : MonoBehaviour
             if (DamageRules.IsIndestructible(crate.gameObject))
                 continue;
 
-            crate.TakeDamage(profile.damage);
+            crate.Hit(TerrainBlock.Impact.Blast,profile.damage);
             damagedTargets++;
         }
 

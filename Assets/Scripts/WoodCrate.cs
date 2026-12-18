@@ -1,7 +1,7 @@
 using UnityEngine;
 using System.Collections;
 
-public class WoodCrate : MonoBehaviour
+public class WoodCrate : MonoBehaviour, IEnvironmentDamage
 {
     [Header("Ä¾ÏäÊôÐÔ")]
     public int maxHealth = 3;
@@ -31,6 +31,21 @@ public class WoodCrate : MonoBehaviour
     public float shakeStrength = 0.06f;
 
     private int currentHealth;
+    public int Health=>Mathf.Max(0,currentHealth);
+    public int MaxHealth=>Mathf.Max(1,maxHealth);
+    public TerrainBlock.MaterialKind Material=>TerrainBlock.MaterialKind.Wood;
+    public bool Hit(TerrainBlock.Impact kind,int power){
+        if(power<=0||Health==0||DamageRules.IsIndestructible(this))return false;
+        var rules=EscapeRules.Current;
+        if(rules){
+            var r=rules.wood;
+            int scale=kind==TerrainBlock.Impact.Blade?r.blade:kind==TerrainBlock.Impact.Shot?r.shot:r.blast;
+            if(scale<=0)return false;
+            power=(int)System.Math.Min(Health,(long)scale*power);
+        }
+        TakeDamage(power);
+        return true;
+    }
 
     private SpriteRenderer spriteRenderer;
     private Color originalColor;
@@ -201,6 +216,7 @@ public class WoodCrate : MonoBehaviour
             gameObject
         );
 
+        if(EscapeRules.Current)foreach(var shape in GetComponentsInChildren<Collider2D>())shape.enabled=false;
         SpawnFragments();
 
         Destroy(gameObject);

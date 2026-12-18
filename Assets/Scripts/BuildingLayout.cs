@@ -13,6 +13,27 @@ public sealed class BuildingLayout : MonoBehaviour
     }
     void Start(){
         Physics2D.SyncTransforms();
+        if(EscapeRules.Current && GetComponent<EscapeRun>()){
+            var modules=new List<BuildingModule>();
+            foreach(var root in gameObject.scene.GetRootGameObjects())modules.AddRange(root.GetComponentsInChildren<BuildingModule>());
+            var tiles=TerrainBlock.Build(modules,EscapeRules.Current);
+            var routes=new List<GrayboxTraversal.Flight>();
+            foreach(var m in modules){
+                if(m.kind!=BuildingModule.Kind.Stair || !m.ValidStair)continue;
+                Vector2 low=m.bottom.position, high=m.top.position;
+                var upper=tiles.FindAll(t=>t.Deck && Mathf.Abs(t.Shape.bounds.max.y-high.y)<.09f &&
+                    Mathf.Abs(t.Position.x-high.x)<Mathf.Abs(high.x-low.x)+6);
+                if(upper.Count==0)continue;
+                routes.Add(new GrayboxTraversal.Flight{bottom=low,top=high,label=m.name+" "+low,
+                    upperTiles=upper.ConvertAll(t=>(Collider2D)t.Shape).ToArray()});
+                EstateDamage.Stair(m,routes[routes.Count-1]);
+            }
+            GetComponent<GrayboxTraversal>().flights=routes.ToArray();
+            EscapeRules.Current.routes=new EstateRoutes(tiles,routes.ToArray());
+            EscapeRules.Current.doors=System.Array.FindAll(FindObjectsOfType<BuildingPanel>(),p=>!p.window);
+            Debug.Log("[Building] Block stair links "+routes.Count);
+            return;
+        }
         var spans=new List<Span>();
         var stairs=new List<BuildingModule>();
         foreach(var root in gameObject.scene.GetRootGameObjects())

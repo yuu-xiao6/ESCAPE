@@ -15,13 +15,10 @@ public sealed class InteractionPromptUI : MonoBehaviour
     private RectTransform canvasRect;
     private GameObject panel;
     private TextMeshProUGUI label;
-    private Image marker;
     private RectTransform markerRect;
     private Transform target;
     private Camera cachedCamera;
     private float nextCameraSearchTime;
-    private Texture2D arrowTexture;
-    private Sprite arrowSprite;
     private Texture2D backgroundTexture;
     private Sprite backgroundSprite;
 
@@ -96,12 +93,6 @@ public sealed class InteractionPromptUI : MonoBehaviour
         if (instance == this)
             instance = null;
 
-        if (arrowSprite != null)
-            Destroy(arrowSprite);
-
-        if (arrowTexture != null)
-            Destroy(arrowTexture);
-
         if (backgroundSprite != null)
             Destroy(backgroundSprite);
 
@@ -118,27 +109,14 @@ public sealed class InteractionPromptUI : MonoBehaviour
         if (cachedCamera == null)
             ResolveCamera();
 
-        if (label != null)
+        string text = FormatLabel(itemName, itemAction);
+        if (label.text != text)
         {
-            string text = FormatLabel(itemName, itemAction);
-
-            if (label.text != text)
-                label.text = text;
+            label.text = text;
+            markerRect.sizeDelta = new Vector2(label.GetPreferredValues(text).x + 40f, 54f);
+            Debug.Log("[Interaction] Prompt " + text);
         }
-
-        if (panel != null && !panel.activeSelf)
-            panel.SetActive(true);
-
-        if (marker != null)
-        {
-            bool showMarker = target != null;
-
-            if (marker.gameObject.activeSelf != showMarker)
-                marker.gameObject.SetActive(showMarker);
-
-            if (showMarker)
-                UpdateMarkerPosition();
-        }
+        UpdateMarkerPosition();
     }
 
     public void Hide()
@@ -148,8 +126,6 @@ public sealed class InteractionPromptUI : MonoBehaviour
         if (panel != null && panel.activeSelf)
             panel.SetActive(false);
 
-        if (marker != null && marker.gameObject.activeSelf)
-            marker.gameObject.SetActive(false);
     }
 
     private void Build()
@@ -173,13 +149,10 @@ public sealed class InteractionPromptUI : MonoBehaviour
         }
 
         panel = CreatePanel(font);
-        marker = CreateMarker();
 
         if (panel != null)
             panel.SetActive(false);
 
-        if (marker != null)
-            marker.gameObject.SetActive(false);
     }
 
     private void EnsureCanvas()
@@ -222,11 +195,8 @@ public sealed class InteractionPromptUI : MonoBehaviour
         root.transform.SetParent(canvasRect, false);
 
         RectTransform rect = root.GetComponent<RectTransform>();
-        rect.anchorMin = new Vector2(0.5f, 0f);
-        rect.anchorMax = new Vector2(0.5f, 0f);
-        rect.pivot = new Vector2(0.5f, 0f);
-        rect.anchoredPosition = new Vector2(0f, 48f);
-        rect.sizeDelta = new Vector2(920f, 72f);
+        markerRect = rect;
+        rect.anchorMin = rect.anchorMax = rect.pivot = new Vector2(0.5f, 0.5f);
 
         Image background = root.GetComponent<Image>();
         backgroundSprite = CreateSolidSprite();
@@ -247,8 +217,8 @@ public sealed class InteractionPromptUI : MonoBehaviour
         RectTransform textRect = textObject.GetComponent<RectTransform>();
         textRect.anchorMin = Vector2.zero;
         textRect.anchorMax = Vector2.one;
-        textRect.offsetMin = new Vector2(24f, 8f);
-        textRect.offsetMax = new Vector2(-24f, -8f);
+        textRect.offsetMin = new Vector2(12f, 6f);
+        textRect.offsetMax = new Vector2(-12f, -6f);
 
         label = textObject.GetComponent<TextMeshProUGUI>();
 
@@ -269,34 +239,6 @@ public sealed class InteractionPromptUI : MonoBehaviour
         label.raycastTarget = false;
 
         return root;
-    }
-
-    private Image CreateMarker()
-    {
-        GameObject root = new GameObject(
-            "Marker",
-            typeof(RectTransform),
-            typeof(CanvasRenderer),
-            typeof(Image)
-        );
-
-        root.transform.SetParent(canvasRect, false);
-
-        markerRect = root.GetComponent<RectTransform>();
-        markerRect.anchorMin = new Vector2(0.5f, 0.5f);
-        markerRect.anchorMax = new Vector2(0.5f, 0.5f);
-        markerRect.pivot = new Vector2(0.5f, 0.5f);
-        markerRect.sizeDelta = new Vector2(30f, 30f);
-
-        Image image = root.GetComponent<Image>();
-        arrowSprite = CreateArrowSprite();
-        image.sprite = arrowSprite;
-        image.color = new Color(1f, 0.82f, 0.18f, 0.95f);
-        image.preserveAspect = true;
-        image.raycastTarget = false;
-
-        root.SetActive(false);
-        return image;
     }
 
     private Sprite CreateSolidSprite()
@@ -324,66 +266,15 @@ public sealed class InteractionPromptUI : MonoBehaviour
         return backgroundSprite;
     }
 
-    private Sprite CreateArrowSprite()
-    {
-        const int size = 32;
-
-        arrowTexture = new Texture2D(
-            size,
-            size,
-            TextureFormat.RGBA32,
-            false
-        );
-
-        arrowTexture.filterMode = FilterMode.Bilinear;
-        arrowTexture.wrapMode = TextureWrapMode.Clamp;
-
-        Color32[] pixels = new Color32[size * size];
-        Color32 solid = new Color32(255, 255, 255, 255);
-        Color32 clear = new Color32(255, 255, 255, 0);
-
-        for (int y = 0; y < size; y++)
-        {
-            float t = y / (float)(size - 1);
-            float halfWidth = Mathf.Lerp(1f, 13f, t);
-
-            for (int x = 0; x < size; x++)
-            {
-                bool inside = Mathf.Abs(x - 15.5f) <= halfWidth;
-                pixels[y * size + x] = inside ? solid : clear;
-            }
-        }
-
-        arrowTexture.SetPixels32(pixels);
-        arrowTexture.Apply();
-
-        arrowSprite = Sprite.Create(
-            arrowTexture,
-            new Rect(0f, 0f, size, size),
-            new Vector2(0.5f, 0.5f),
-            100f
-        );
-
-        return arrowSprite;
-    }
-
     private void LateUpdate()
     {
-        if (marker == null || !marker.gameObject.activeSelf)
-            return;
-
-        if (target == null)
-        {
-            marker.gameObject.SetActive(false);
-            return;
-        }
-
-        UpdateMarkerPosition();
+        if (target != null) UpdateMarkerPosition();
+        else if (panel != null && panel.activeSelf) Hide();
     }
 
     private void UpdateMarkerPosition()
     {
-        if (marker == null || target == null || canvasRect == null)
+        if (panel == null || target == null || canvasRect == null)
             return;
 
         Camera camera = cachedCamera;
@@ -392,7 +283,7 @@ public sealed class InteractionPromptUI : MonoBehaviour
         {
             if (Time.unscaledTime < nextCameraSearchTime)
             {
-                marker.enabled = false;
+                panel.SetActive(false);
                 return;
             }
 
@@ -401,7 +292,7 @@ public sealed class InteractionPromptUI : MonoBehaviour
 
             if (camera == null)
             {
-                marker.enabled = false;
+                panel.SetActive(false);
                 return;
             }
         }
@@ -413,7 +304,7 @@ public sealed class InteractionPromptUI : MonoBehaviour
 
         if (screenPoint.z < 0f)
         {
-            marker.enabled = false;
+            panel.SetActive(false);
             return;
         }
 
@@ -442,11 +333,11 @@ public sealed class InteractionPromptUI : MonoBehaviour
             out localPoint))
         {
             markerRect.anchoredPosition = localPoint;
-            marker.enabled = true;
+            if (!panel.activeSelf) panel.SetActive(true);
         }
         else
         {
-            marker.enabled = false;
+            panel.SetActive(false);
         }
     }
 
@@ -613,18 +504,16 @@ public sealed class InteractionPromptUI : MonoBehaviour
 
     private static string FormatLabel(string itemName, string itemAction)
     {
-        bool hasName = !string.IsNullOrEmpty(itemName);
-        bool hasAction = !string.IsNullOrEmpty(itemAction);
-
-        if (hasName && hasAction)
-            return "[E] " + itemAction + " \u00B7 " + itemName;
-
-        if (hasAction)
-            return "[E] " + itemAction;
-
-        if (hasName)
-            return "[E] " + itemName;
-
-        return "[E]";
+        string action = itemAction == "躲藏" ? "隐藏" : itemAction;
+        string hint = action == "S+E 下行" || action == "按住 S 下行"
+            ? "按 S + E 键下行"
+            : "按 E 键" + action;
+        if (string.IsNullOrEmpty(itemName)) return hint;
+        if (action == "隐藏" || action == "离开")
+        {
+            int index = itemName.LastIndexOf(" (", System.StringComparison.Ordinal);
+            return index < 0 ? hint : hint + itemName.Substring(index);
+        }
+        return hint + " " + itemName;
     }
 }

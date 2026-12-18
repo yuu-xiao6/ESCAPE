@@ -5,6 +5,14 @@ public sealed class BuildingPanel : MonoBehaviour,IInteractable
     public BoxCollider2D barrier;
     public SpriteRenderer[] parts;
     public bool window;
+    public void Breach(){
+        Open=true;
+        foreach(var r in parts)if(r)r.enabled=false;
+        var exterior=GetComponent<EstateWindow>();
+        if(exterior)exterior.Breach();
+        enabled=false;
+        Debug.Log("[Building] Breached "+transform.position);
+    }
     public bool Open {get;private set;}
     public string InteractionName => window?"窗户":"门";
     public string InteractionAction => Open?"关闭":"打开";
@@ -26,6 +34,7 @@ public sealed class BuildingPanel : MonoBehaviour,IInteractable
             }
         }
         Open=!Open;
+        TerrainBlock.Invalidate();
         barrier.enabled=!Open;
         foreach(var r in parts)if(r)r.enabled=!Open;
         Debug.Log("[Building] "+name+(Open?" opened":" closed"));

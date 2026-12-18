@@ -12,6 +12,7 @@ public class EstateMover : MonoBehaviour {
     PlayerController walk;
     PlayerHealth health;
     GrayboxTraversal stairs;
+    readonly List<SpriteRenderer> concealed=new List<SpriteRenderer>();
     readonly List<Behaviour> paused=new List<Behaviour>();
     float gravity,speed,unlock;
     RigidbodyConstraints2D savedConstraints;
@@ -34,8 +35,10 @@ public class EstateMover : MonoBehaviour {
         var art=FindObjectsOfType<SpriteRenderer>();
         foreach(var group in points.Where(p=>p.kind==EstatePoint.Kind.Lift).GroupBy(p=>p.transform.root))
             cars.Add(new EstateTransit(group.ToArray()));
+        if(EscapeRules.Current&&GetComponent<EscapeRun>())EstateDamage.Furnish(art,points);
         foreach(var p in points.Where(p=>p.kind==EstatePoint.Kind.Line))lines.Add(new EstateCable(p,art));
         if(!GetComponent<EscapeRun>()&&(gameObject.scene.name!="Level01_Estate"&&!gameObject.scene.name.StartsWith("Level01_Estate_II"))||cars.Count!=3)return;
+        if(EscapeRules.Current&&EscapeRules.Current.template)return;
         var original=FindObjectOfType<EnemyDetection>();
         if(!original)return;
         original.transform.position=new Vector3(17,19);
@@ -74,7 +77,7 @@ public class EstateMover : MonoBehaviour {
     }
     void LateUpdate(){
         foreach(var line in lines)line.Tick();
-        if(patrols!=null){
+        if(patrols!=null&&!EscapeRules.Current){
             foreach(var g in patrols){
                 if(!g||!g.isActiveAndEnabled)continue;
                 // Detection suspends patrol on visual contact. Close distance only on this deck.
@@ -131,13 +134,24 @@ public class EstateMover : MonoBehaviour {
         active=p;gravity=body.gravityScale;body.gravityScale=0;body.velocity=Vector2.zero;
         Pause(walk);Pause(GetComponent<PlayerAttack>());Pause(GetComponent<Lighter>());
         savedConstraints=body.constraints;
-        if(Hidden)body.constraints|=RigidbodyConstraints2D.FreezePositionX;
+        if(Hidden){
+            body.constraints|=RigidbodyConstraints2D.FreezePositionX;
+            // Leave enabled under weapon control so a muzzle flash can expire while hidden.
+            foreach(var sprite in GetComponentsInChildren<SpriteRenderer>(true)){
+                if(sprite.forceRenderingOff)continue;
+                sprite.forceRenderingOff=true;
+                concealed.Add(sprite);
+            }
+            Debug.Log("[Estate] Concealed sprites: "+concealed.Count);
+        }
         else if(p.kind!=EstatePoint.Kind.Lift)GetComponent<Collider2D>().isTrigger=true;
         Debug.Log("[Estate] Enter "+p.name);
         return true;
     }
     public void Release(bool jump=false){
         if(!active)return;
+        foreach(var sprite in concealed)if(sprite)sprite.forceRenderingOff=false;
+        concealed.Clear();
         active.car?.Exit();
         body.constraints=savedConstraints;
         GetComponent<Collider2D>().isTrigger=false;body.gravityScale=gravity;
@@ -147,7 +161,15 @@ public class EstateMover : MonoBehaviour {
         active=null;unlock=Time.time+.35f;
     }
     void OnDisable(){Release();}
+    float nextPush;
     void Update(){
+        if(EscapeRules.Current&&Available&&Input.GetKey(KeyCode.V)&&Time.time>=nextPush){
+            float axis=Input.GetAxisRaw("Horizontal");
+            if(axis!=0){
+                nextPush=Time.time+.2f;
+                EstateDamage.Push(body.position,Vector2.right*Mathf.Sign(axis));
+            }
+        }
         if(!active)return;
         if(health.IsDown||health.IsDead){Release();return;}
         if(Riding){
@@ -157,7 +179,10 @@ public class EstateMover : MonoBehaviour {
     }
     void FixedUpdate(){
         foreach(var car in cars)car.Tick(this);
-        if(!stairs.OnStairs)stairs.SyncDeck(Mathf.Round((body.position.y-.77f)/6)*6);
+        if(!stairs.OnStairs){
+            var space=EscapeRules.Current?EscapeRules.Current.routes?.Space:null;
+            stairs.SyncDeck(space?.DeckAt(body.position)??Mathf.Round((body.position.y-.77f)/6)*6);
+        }
         if(!active||Hidden||active.car!=null)return;
         if(Riding){
             Slide(slideInput);

@@ -42,7 +42,9 @@ public class EnemyBullet : MonoBehaviour
 
         direction = direction.normalized;
 
+        if(EscapeRules.Current)bulletSpeed=Mathf.Max(bulletSpeed,EscapeRules.Current.projectileSpeed);
         rb.velocity = direction * bulletSpeed;
+        if(EscapeRules.Current && shooter) Sweep(shooter.position, (Vector2)transform.position-(Vector2)shooter.position);
 
         float angle = Mathf.Atan2(
             direction.y, direction.x
@@ -53,6 +55,21 @@ public class EnemyBullet : MonoBehaviour
     }
 
     // 子弹命中检测
+    void FixedUpdate()
+    {
+        if(!hasHit && EscapeRules.Current && rb) Sweep(rb.position,rb.velocity*Time.fixedDeltaTime);
+    }
+    readonly RaycastHit2D[] buffer=new RaycastHit2D[32];
+    void Sweep(Vector2 from, Vector2 delta)
+    {
+        if(delta.sqrMagnitude<.000001f)return;
+        var size=GetComponent<Collider2D>().bounds.extents;
+        float radius=Mathf.Max(.01f,Mathf.Min(size.x,size.y));
+        int n=Physics2D.CircleCastNonAlloc(from,radius,delta.normalized,buffer,delta.magnitude,Physics2D.AllLayers);
+        for(int i=0;i<n&&!hasHit;i++)OnTriggerEnter2D(buffer[i].collider);
+    }
+
+    System.Collections.Generic.HashSet<Collider2D> background;
     void OnTriggerEnter2D(Collider2D other)
     {
         if (hasHit)
@@ -64,7 +81,19 @@ public class EnemyBullet : MonoBehaviour
             other.transform.IsChildOf(owner)))
             return;
 
-        // 忽略其他敌人和触发器
+        if(EscapeRules.Current && other is EdgeCollider2D && other.name=="Active stair collision")return;
+        if(TerrainBlock.TryCell(other,out var block)){
+            if(block.Broken)return;
+            if(other.isTrigger){
+                if(background==null)background=new System.Collections.Generic.HashSet<Collider2D>();
+                if(background.Add(other))block.Hit(TerrainBlock.Impact.Shot,damage);
+                return;
+            }
+            hasHit=true;
+            block.Hit(TerrainBlock.Impact.Shot,damage);
+            Destroy(gameObject);
+            return;
+        }
         if (playerShot)
         {
             var target = other.GetComponentInParent<EnemyHealth>();
@@ -94,7 +123,7 @@ public class EnemyBullet : MonoBehaviour
         if (crate != null &&
             !DamageRules.IsIndestructible(crate.gameObject))
         {
-            crate.TakeDamage(damage);
+            crate.Hit(TerrainBlock.Impact.Shot,damage);
         }
 
         // 命中主角
